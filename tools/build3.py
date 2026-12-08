@@ -47,17 +47,23 @@ os.makedirs(OUT + '/data/gem', exist_ok=True)
 for fn in os.listdir(OUT + '/data/gem'): os.remove(OUT + '/data/gem/' + fn)
 byK = {}
 for ags, g in gem.items(): byK.setdefault(ags[:5], []).append(g)
-grp = {}
-for kid, lst in byK.items():
+def delta(poly):
+    """Ring als flache Ganzzahlliste in Tausendstel Grad: erster Punkt absolut, danach Differenzen (kleiner nach gzip)."""
+    out = []
+    for ring in poly:
+        flat, px, py = [], 0, 0
+        for x, y in ring:
+            X, Y = round(x * 1000), round(y * 1000); flat += [X - px, Y - py]; px, py = X, Y
+        out.append(flat)
+    return out
+tot = nfiles = 0
+for kid, lst in byK.items():  # eine Datei je Kreis: beim Hineinzoomen wird nur dieser Kreis geladen
     if len(lst) < 2: continue
     lst.sort(key=lambda g: -(g['pop'] or 0))
     for g in lst:
-        if g['id'] in geo: g['p'] = geo[g['id']]
-    grp.setdefault(kid[:3], {})[kid] = [{a: b for a, b in g.items() if b is not None} for g in lst]
-tot = 0
-for gid, d in grp.items():
-    s = json.dumps(d, ensure_ascii=False, separators=(',', ':')); open(OUT + f'/data/gem/{gid}.json', 'w').write(s); tot += len(s)
-nfiles = len(grp)
+        if g['id'] in geo: g['p'] = [delta(poly) for poly in geo[g['id']]]
+    s = json.dumps([{a: b for a, b in g.items() if b is not None} for g in lst], ensure_ascii=False, separators=(',', ':'))
+    open(OUT + f'/data/gem/{kid}.json', 'w').write(s); tot += len(s); nfiles += 1
 idx = [[g['id'], g['n'], g['pop'] or 0, 'S' if 'Stadt' in g['t'] else 'G'] for ags, g in gem.items() if len(byK[ags[:5]]) > 1 and g['t'] not in ('Gemeindefreies Gebiet',)]
 open(OUT + '/data/gemidx.json', 'w').write(json.dumps(idx, ensure_ascii=False, separators=(',', ':')))
 print('files', nfiles, 'total', tot // 1024, 'KB', 'max', max(os.path.getsize(OUT + '/data/gem/' + f) for f in os.listdir(OUT + '/data/gem')) // 1024, 'KB', 'idx', os.path.getsize(OUT + '/data/gemidx.json') // 1024, 'KB')

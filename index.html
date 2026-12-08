@@ -354,18 +354,17 @@ const svg = $('#svg'), gK = $('#gK'), gL = $('#gL'), gH = $('#gH'), gG = $('#gG'
 const GEM = {}; let gPath = {};
 const FREE = 'Gemeindefreies Gebiet';
 const hasGem = k => k && k.nGem > 1;
-const GRP = {};
+const GLOAD = {};
+/* Ringe kommen delta-kodiert in Tausendstel Grad: [x0, y0, dx1, dy1, …] */
+const undelta = poly => poly.map(r => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i+1]; o.push([x / 1000, y / 1000]); } return o; });
 function loadGem(kid) {
  if (GEM[kid]?.list || GEM[kid]?.fail) return Promise.resolve(GEM[kid]);
- const gid = kid.slice(0,3);
- GRP[gid] = GRP[gid] || fetch('data/gem/' + gid + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(all => {
-  for (const [k, list] of Object.entries(all)) {
-   const feats = build(list.filter(g => g.p).map(g => ({id:g.id, p:g.p})));
-   const byId = {}; list.forEach(g => { delete g.p; g.kreis = k; byId[g.id] = g; });
-   GEM[k] = {list, real:list.filter(g => g.t !== FREE), byId, feats};
-  }
+ return GLOAD[kid] = GLOAD[kid] || fetch('data/gem/' + kid + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(list => {
+  if (!Array.isArray(list)) return GEM[kid] = {fail:true};
+  const feats = build(list.filter(g => g.p).map(g => ({id:g.id, p:g.p.map(undelta)})));
+  const byId = {}; list.forEach(g => { delete g.p; g.kreis = kid; byId[g.id] = g; });
+  return GEM[kid] = {list, real:list.filter(g => g.t !== FREE), byId, feats};
  });
- return GRP[gid].then(() => GEM[kid] || (GEM[kid] = {fail:true}));
 }
 /* Detaildaten der Kreise (Texte, Zeitreihen, Pyramiden, Wahlen) je Land nachladen */
 const KD = {};
