@@ -21,6 +21,7 @@ python3 -m http.server 8000
 | `data/data.js` | Kennzahlen für Deutschland, Länder und Kreise |
 | `data/geo.js` | Grenzen der Länder und Kreise (Eurostat GISCO, NUTS 2024) |
 | `data/gem/*.json` | Gemeinden je Regierungsbezirk bzw. Land: Grenzen und Kennzahlen, werden beim Hineinzoomen geladen |
+| `data/kd/*.json` | Detaildaten der Kreise je Land (Texte, Zeitreihen, Alterspyramiden, Wahlen) |
 | `data/gemidx.json` | Suchindex aller Gemeinden |
 | `wappen/` | Wappen und Flaggen (Wikimedia Commons) |
 | `tools/` | Python-Skripte, mit denen die Daten abgerufen und aufbereitet wurden |
@@ -33,7 +34,8 @@ Die Skripte in `tools/` legen Rohdaten in `tools/dl*/` ab (nicht im Repo). Benö
 
 1. `build.py` – Grunddaten (Destatis, Eurostat, Wikipedia, Wikidata), Grenzen, Wappenliste
 2. `build2.py` – Regionalatlas, Zeitreihen, Alterspyramiden, Wahlen, Geografie
-3. `fetchgem.py` und `build3.py` – Gemeindegrenzen und -kennzahlen
+3. `split.py` – lagert Texte, Zeitreihen und Wahldaten der Kreise nach `data/kd/` aus (werden beim Öffnen eines Kreises nachgeladen)
+4. `fetchgem.py` und `build3.py` – Gemeindegrenzen und -kennzahlen
 
 Stand der Daten: 08.12.2026. Personen und Mehrheiten können sich seitdem geändert haben.
 

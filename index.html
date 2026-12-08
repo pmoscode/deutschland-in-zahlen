@@ -82,6 +82,7 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 .tip td:first-child{width:45%}
 .tip tr:last-child td{border-bottom:0}
 .tip .cur td{color:var(--acc)}
+.tip .tiphint{margin:8px 0 0;font-size:13px;color:var(--acc);font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute)}
 .ramp{display:flex;flex:1 1 260px}
 .ramp div{flex:1;text-align:center;white-space:nowrap}
@@ -173,11 +174,13 @@ tr.hl{background:light-dark(#fff6cc,#3a3210)}
 .pyr .hd{font-size:13px;font-weight:600;color:var(--ink)}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 24px}
 .links a{margin-right:14px}
+.todetail{display:none;width:100%;margin-top:10px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:900px){.todetail{display:block}}
 footer{max-width:1480px;margin:0 auto;padding:8px max(3vw,16px) 40px;color:var(--mute);font-size:14px}
 footer h2{font-size:22px;color:var(--ink);margin:0 0 6px}
 footer ul{padding-left:18px;margin:6px 0}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}.map svg{height:min(70vh,640px)}}
-@media(max-width:600px){.hd h1{font-size:28px}.ph h2{font-size:26px}.ph img{height:56px}dl.facts{grid-template-columns:minmax(0,1fr)}dl.facts dt{border-bottom:0;padding-bottom:0}.person span{flex-basis:100%}.kpi b{font-size:22px}table{font-size:13px}.bars .r{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) auto}
+@media(max-width:600px){.hd h1{font-size:28px}.hd p{display:none}.map svg{height:min(60vh,470px)}.ph h2{font-size:26px}.ph img{height:56px}dl.facts{grid-template-columns:minmax(0,1fr)}dl.facts dt{border-bottom:0;padding-bottom:0}.person span{flex-basis:100%}.kpi b{font-size:22px}table{font-size:13px}.bars .r{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) auto}
  .mob thead{display:none}.mob tr{display:grid;padding-block:10px}.mob td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.mob td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.mob td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.map path{transition:none}}
 </style>
@@ -201,8 +204,9 @@ footer ul{padding-left:18px;margin:6px 0}
   </div>
   <div class="legend" id="legend"></div>
   <p class="src" id="msrc"></p>
+  <button class="btn todetail" id="todetail" type="button"></button>
  </section>
- <section class="panel" aria-live="polite">
+ <section class="panel" id="panel" aria-live="polite">
   <div class="ph" id="ph"><div><h2>Lade Daten …</h2><p>Karte und Kennzahlen werden geladen.</p></div></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="pb" id="pb"></div>
@@ -311,6 +315,11 @@ function loadGem(kid) {
  });
  return GRP[gid].then(() => GEM[kid] || (GEM[kid] = {fail:true}));
 }
+/* Detaildaten der Kreise (Texte, Zeitreihen, Pyramiden, Wahlen) je Land nachladen */
+const KD = {};
+function loadKD(lid) {
+ return KD[lid] = KD[lid] || fetch('data/kd/' + lid + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { for (const [kid, x] of Object.entries(d)) Object.assign(KR[kid], x, {_d:true}); for (const k of LA[lid].kreise) k._d = true; });
+}
 const gemById = id => GEM[String(id).slice(0,5)]?.byId?.[id];
 gK.innerHTML = KF.map(f => `<path d="${f.d}" data-k="${esc(f.k?.id)}"/>`).join('');
 gL.innerHTML = LF.map(f => `<path d="${f.d}" data-l="${esc(f.land?.id)}"/>`).join('');
@@ -396,11 +405,15 @@ function go(land, kreis, gem, push=true) {
  const h = st.gem ? 'g-' + st.gem : st.kreis ? 'k-' + st.kreis : st.land ? 'l-' + st.land : '';
  if (push && location.hash.slice(1) !== h) { if (h) location.hash = h; else history.replaceState(null, '', location.pathname + location.search); }
  paint(); crumbs(); panel();
+ if (k && !k._d) loadKD(k.land).then(() => { if (st.kreis === k.id) panel(); });
+ else if (st.land) loadKD(st.land);
  if (hasGem(k) && !GEM[k.id]?.list && !GEM[k.id]?.fail) loadGem(k.id).then(() => { if (st.kreis === k.id) { paint(); crumbs(); panel(); } });
 }
 function fromHash() { const m = location.hash.slice(1).match(/^([lkg])-(\d+)$/); if (m && m[1]==='g' && KR[m[2].slice(0,5)]) go(null, null, m[2], false); else if (m && m[1]==='k' && KR[m[2]]) go(null, m[2], null, false); else if (m && m[1]==='l' && LA[m[2]]) go(m[2], null, null, false); else go(null, null, null, false); }
 addEventListener('hashchange', fromHash);
+$('#todetail').addEventListener('click', () => $('#panel').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}));
 function crumbs() {
+ $('#todetail').textContent = 'Details zu ' + (st.gem ? gemById(st.gem)?.n || '…' : st.kreis ? kName(KR[st.kreis]) : st.land ? LA[st.land].name : 'Deutschland') + ' ↓';
  const c = [`<button data-go="">Deutschland</button>`];
  if (st.land) c.push('<span>›</span>', `<button data-go="l-${st.land}">${esc(LA[st.land].name)}</button>`);
  if (st.kreis) c.push('<span>›</span>', st.gem ? `<button data-go="k-${st.kreis}">${esc(kName(KR[st.kreis]))}</button>` : `<span style="color:var(--ink)">${esc(kName(KR[st.kreis]))}</span>`);
@@ -434,21 +447,29 @@ function tipFor(t) {
  return `<div class="tt">${img(o.coa,'')}<div><b>${esc(isK ? kName(o) : o.name)}</b><small>${isK ? esc(o.typ + ' · ' + LA[o.land].name) : 'Hauptstadt ' + esc(o.cap)}</small></div></div>
  <table>${cur}${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
 }
-let lastTip = null;
-svg.addEventListener('pointermove', e => {
- const t = e.target.closest('path[data-k],path[data-l],path[data-g]');
- if (!t || e.pointerType === 'touch') { tip.style.display = 'none'; lastTip = null; return; }
- if (t !== lastTip) { tip.innerHTML = tipFor(t); lastTip = t; }
+let lastTip = null, lastPT = 'mouse', touchSel = null;
+function showTip(t, cx, cy, extra='') {
+ if (t !== lastTip || extra) { tip.innerHTML = tipFor(t) + extra; lastTip = t; }
  tip.style.display = 'block';
- const r = mapEl.getBoundingClientRect(); let x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
- if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 16;
- if (y + tip.offsetHeight > r.height - 8) y = Math.max(8, e.clientY - r.top - tip.offsetHeight - 16);
- tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
+ const r = mapEl.getBoundingClientRect(); let x = cx - r.left + 16, y = cy - r.top + 16;
+ if (x + tip.offsetWidth > r.width - 8) x = cx - r.left - tip.offsetWidth - 16;
+ if (y + tip.offsetHeight > r.height - 8) y = Math.max(8, cy - r.top - tip.offsetHeight - 16);
+ tip.style.left = Math.max(8, Math.min(x, r.width - tip.offsetWidth - 8)) + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; lastTip = null; touchSel = null; };
+svg.addEventListener('pointerdown', e => { lastPT = e.pointerType; });
+svg.addEventListener('pointermove', e => {
+ if (e.pointerType === 'touch') return;
+ const t = e.target.closest('path[data-k],path[data-l],path[data-g]');
+ if (!t) { hideTip(); return; }
+ showTip(t, e.clientX, e.clientY);
 });
-svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; lastTip = null; });
+svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTip(); });
 svg.addEventListener('click', e => {
- const t = e.target.closest('path[data-k],path[data-l],path[data-g]'); if (!t) return;
- tip.style.display = 'none'; lastTip = null;
+ const t = e.target.closest('path[data-k],path[data-l],path[data-g]'); if (!t) { hideTip(); return; }
+ /* Touch: erstes Antippen zeigt den Tooltip, zweites öffnet das Gebiet */
+ if (lastPT !== 'mouse' && t !== touchSel && !(t.dataset.g && gemById(t.dataset.g)?.t === FREE)) { showTip(t, e.clientX, e.clientY, '<p class="tiphint">Nochmals tippen zum Öffnen</p>'); touchSel = t; return; }
+ hideTip();
  if (t.dataset.g) { if (gemById(t.dataset.g)?.t !== FREE) go(null, null, t.dataset.g); }
  else if (t.dataset.l) go(t.dataset.l);
  else { const k = KR[t.dataset.k]; if (st.land === k.land || st.level === 'kreise') go(null, k.id); else go(k.land); }
@@ -623,6 +644,7 @@ function panel() {
  const o = st.gem ? gemById(st.gem) : st.kreis ? KR[st.kreis] : st.land ? LA[st.land] : null;
  const V = st.gem ? GEMEINDE : st.kreis ? KREIS : st.land ? LAND : DE;
  after = []; charts = []; ros.splice(0).forEach(r => r.disconnect());
+ if (st.kreis && !st.gem && !o._d) { $('#ph').innerHTML = V.head(o); $('#pb').innerHTML = '<p class="muted">Lade Kreisdaten …</p>'; return; }
  if (st.gem && !o) { $('#ph').innerHTML = `<div><h2>Lade Gemeinde …</h2><p>${GEM[st.gem.slice(0,5)]?.fail ? 'Die Gemeindedaten konnten nicht geladen werden.' : 'Gemeindedaten werden geladen.'}</p></div>`; $('#pb').innerHTML = ''; return; }
  $('#ph').innerHTML = V.head(o);
  $('#pb').innerHTML = V[st.tab](o);
