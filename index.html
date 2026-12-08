@@ -178,7 +178,22 @@ tr.hl{background:light-dark(#fff6cc,#3a3210)}
 .links a{margin-right:14px}
 .todetail{display:none;width:100%;margin-top:10px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
 @media(max-width:900px){.todetail{display:block}}
-footer{max-width:1480px;margin:0 auto;padding:8px max(3vw,16px) 40px;color:var(--mute);font-size:14px}
+/* Vergleich */
+.tray{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:40;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 24px)}
+.tray[hidden]{display:none}
+.tchip{display:inline-flex;gap:6px;align-items:center;background:var(--soft);border-radius:8px;padding:2px 2px 2px 10px;font-weight:600;font-size:15px}
+.tchip i,.cmph i{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
+.tchip button{border:0;background:none;min-width:34px;min-height:34px;cursor:pointer;font-size:18px;color:var(--mute)}
+.tray .btn[disabled]{opacity:.6;cursor:default}
+.addcmp{margin-left:auto;flex:none;align-self:flex-start}
+.addcmp[aria-pressed=true]{background:var(--soft)}
+.cmpt{table-layout:fixed}
+.cmpt th:first-child{width:30%}
+.cmpt th.n,.cmpt td.n{white-space:normal;overflow-wrap:break-word}
+.cmpt td .mini{height:6px;background:var(--soft);border-radius:3px;margin-top:4px}
+.cmpt td .mini i{display:block;height:100%;border-radius:3px}
+.cmph{display:inline-flex;align-items:center;gap:6px;white-space:normal;color:var(--ink)}
+footer{max-width:1480px;margin:0 auto;padding:8px max(3vw,16px) 96px;color:var(--mute);font-size:14px}
 footer h2{font-size:22px;color:var(--ink);margin:0 0 6px}
 footer ul{padding-left:18px;margin:6px 0}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}.map svg{height:min(70vh,640px)}}
@@ -215,6 +230,7 @@ footer ul{padding-left:18px;margin:6px 0}
   <div class="pb" id="pb"></div>
  </section>
 </main>
+<div class="tray" id="tray" hidden aria-label="Vergleichsauswahl"></div>
 <footer>
  <h2>Quellen</h2>
  <ul>
@@ -349,6 +365,18 @@ setVB(pad(FULL, .03));
 /* ---------- Zustand ---------- */
 const st = {land:null, kreis:null, gem:null, level:'laender', metric:'dens', tab:'ueberblick'};
 try { const s = JSON.parse(localStorage.getItem('dz-prefs')||'{}'); if (s.metric && MI[s.metric]) st.metric = s.metric; if (s.level) st.level = s.level; } catch(e) {}
+/* Vergleichsauswahl (bleibt im Browser gespeichert) */
+const CMPMAX = 3, CC = ['var(--s1)', 'var(--s2)', 'var(--s3)'];
+function cmpObj(id) { return /^l-\d{2}$/.test(id) ? LA[id.slice(2)] : /^k-\d{5}$/.test(id) ? KR[id.slice(2)] : null; }
+const cmpName = id => id[0] === 'l' ? cmpObj(id).name : kName(cmpObj(id));
+const curId = () => st.gem ? null : st.kreis ? 'k-' + st.kreis : st.land ? 'l-' + st.land : null;
+let cmp = []; try { cmp = JSON.parse(localStorage.getItem('dz-cmp') || '[]').filter(cmpObj).slice(0, CMPMAX); } catch(e) {}
+function tray() {
+ const t = $('#tray'); t.hidden = !cmp.length;
+ t.innerHTML = `<b class="cond">Vergleich ${cmp.length}/${CMPMAX}</b>${cmp.map((id, i) => `<span class="tchip"><i style="background:${CC[i]}"></i>${esc(cmpName(id))}<button type="button" data-rm="${id}" aria-label="${esc(cmpName(id))} entfernen">×</button></span>`).join('')}${st.view === 'cmp' ? '<button class="btn" type="button" data-close>Vergleich schließen</button>' : `<button class="btn" type="button" data-open ${cmp.length < 2 ? 'disabled' : ''}>${cmp.length < 2 ? 'Noch ein Gebiet wählen' : 'Vergleichen →'}</button>`}`;
+}
+function saveCmp() { try { localStorage.setItem('dz-cmp', JSON.stringify(cmp)); } catch(e) {} tray(); }
+function toggleCmp(id) { const i = cmp.indexOf(id); if (i >= 0) cmp.splice(i, 1); else if (cmp.length < CMPMAX) cmp.push(id); saveCmp(); }
 const save = () => { try { localStorage.setItem('dz-prefs', JSON.stringify({metric:st.metric, level:st.level})); } catch(e) {} };
 const groups = [...new Set(M.map(m => m.g))];
 $('#metric').innerHTML = groups.map(g => `<optgroup label="${esc(g)}">${M.filter(m => m.g === g).map(m => `<option value="${m.id}">${esc(m.label)}${m.only ? ' (nur Länder)' : ''}</option>`).join('')}</optgroup>`).join('');
@@ -359,7 +387,7 @@ function colorFor(v, br, pal) { if (bad(v)) return 'var(--line)'; let i=0; while
 
 function paint() {
  let m = MI[st.metric];
- const kreisMode = st.level === 'kreise' || !!st.land;
+ const kreisMode = st.level === 'kreise' || !!st.land || (st.view === 'cmp' && cmp.some(id => id[0] === 'k'));
  if (kreisMode && m.only === 'L') { st.metric = 'dens'; m = MI.dens; }
  $('#metric').value = st.metric;
  [...$('#metric').options].forEach(o => { o.disabled = kreisMode && MI[o.value].only === 'L'; });
@@ -396,6 +424,7 @@ function paint() {
  gL.classList.toggle('inactive', kreisMode);
  gK.style.pointerEvents = kreisMode ? 'auto' : 'none';
  gH.innerHTML = st.gem && gPath[st.gem] ? `<path d="${kPath[st.kreis].getAttribute('d')}" style="stroke-width:2;stroke:var(--lline)"/><path d="${gPath[st.gem].getAttribute('d')}"/>` : st.kreis && kPath[st.kreis] ? `<path d="${kPath[st.kreis].getAttribute('d')}"/>` : (st.land ? `<path d="${lPath[st.land].getAttribute('d')}" style="stroke-width:2.4"/>` : '');
+ if (st.view === 'cmp') gH.innerHTML = cmp.map((id, i) => { const p = id[0] === 'l' ? lPath[id.slice(2)] : kPath[id.slice(2)]; return p ? `<path d="${p.getAttribute('d')}" style="stroke:${CC[i]};stroke-width:3.5"/>` : ''; }).join('');
  updRov();
 }
 /* ---------- Tastatur: ein Tab-Stopp auf der Karte, Pfeiltasten wandern (roving tabindex) ---------- */
@@ -421,6 +450,7 @@ function updRov() {
 
 /* ---------- Navigation ---------- */
 function go(land, kreis, gem, push=true) {
+ if (st.view) { st.view = null; tray(); }
  st.gem = gem || null; if (st.gem) kreis = st.gem.slice(0,5);
  st.land = land || null; st.kreis = kreis || null;
  if (st.kreis) st.land = KR[st.kreis].land;
@@ -436,10 +466,14 @@ function go(land, kreis, gem, push=true) {
  else if (st.land) loadKD(st.land);
  if (hasGem(k) && !GEM[k.id]?.list && !GEM[k.id]?.fail) loadGem(k.id).then(() => { if (st.kreis === k.id) { paint(); crumbs(); panel(); } });
 }
-function fromHash() { const m = location.hash.slice(1).match(/^([lkg])-(\d+)$/); if (m && m[1]==='g' && KR[m[2].slice(0,5)]) go(null, null, m[2], false); else if (m && m[1]==='k' && KR[m[2]]) go(null, m[2], null, false); else if (m && m[1]==='l' && LA[m[2]]) go(m[2], null, null, false); else go(null, null, null, false); }
+function fromHash() {
+ const v = location.hash.slice(1).match(/^v-(.+)$/);
+ if (v) { const list = v[1].split(',').filter(cmpObj).slice(0, CMPMAX); if (list.length) { cmp = list; saveCmp(); return openCmp(false); } }
+ const m = location.hash.slice(1).match(/^([lkg])-(\d+)$/); if (m && m[1]==='g' && KR[m[2].slice(0,5)]) go(null, null, m[2], false); else if (m && m[1]==='k' && KR[m[2]]) go(null, m[2], null, false); else if (m && m[1]==='l' && LA[m[2]]) go(m[2], null, null, false); else go(null, null, null, false); }
 addEventListener('hashchange', fromHash);
 $('#todetail').addEventListener('click', () => $('#panel').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}));
 function crumbs() {
+ if (st.view === 'cmp') { $('#todetail').textContent = 'Zum Vergleich ↓'; $('#crumb').innerHTML = `<button data-go="">Deutschland</button><span>›</span><span style="color:var(--ink)">Vergleich</span>`; return; }
  $('#todetail').textContent = 'Details zu ' + (st.gem ? gemById(st.gem)?.n || '…' : st.kreis ? kName(KR[st.kreis]) : st.land ? LA[st.land].name : 'Deutschland') + ' ↓';
  const c = [`<button data-go="">Deutschland</button>`];
  if (st.land) c.push('<span>›</span>', `<button data-go="l-${st.land}">${esc(LA[st.land].name)}</button>`);
@@ -642,8 +676,11 @@ function pyramid(p, title) {
  const rows = p.map((r,i) => [AG[i], (r[0]||0)/tot*100, (r[1]||0)/tot*100]).reverse();
  return `<div class="pyr" role="img" aria-label="${esc(title)}"><div class="m hd">Männer</div><div></div><div class="f hd">Frauen</div>${rows.map(([a,m,w]) => `<div class="m" title="Männer ${a}: ${d1(m)} %"><i style="width:${(m/mx*100).toFixed(1)}%"></i></div><div class="a">${a}</div><div class="f" title="Frauen ${a}: ${d1(w)} %"><i style="width:${(w/mx*100).toFixed(1)}%"></i></div>`).join('')}</div><p class="src">Anteil an der Gesamtbevölkerung je Altersgruppe in % · Eurostat, 1.1.${esc(D.stand.years2.pyr)}</p>`;
 }
-/* Farbfolge mit dem dataviz-Validator geprüft (hell und dunkel, Nachbarpaare inkl. Farbenblindheit) */
-const ageParts = o => [{l:'unter 18', v:o.a0_17, c:'var(--s1)'},{l:'18–24', v:o.a18_24, c:'var(--s2)'},{l:'25–44', v:o.a25_44, c:'var(--s3)'},{l:'45–64', v:o.a45_64, c:'var(--s4)'},{l:'65+', v:o.a65, c:'var(--s5)'}];
+/* Altersgruppen sind geordnet: einfarbige Blauskala hell→dunkel (dataviz-Validator, --ordinal, hell und dunkel bestanden).
+   So kollidieren sie nicht mit den Kategorienfarben der Vergleichsansicht. */
+const AGEC = ['#84b9f3','#5da3ee','#3a86df','#2366bf','#0f4a96'];
+const ageParts = o => [{l:'unter 18', v:o.a0_17, c:AGEC[0]},{l:'18–24', v:o.a18_24, c:AGEC[1]},{l:'25–44', v:o.a25_44, c:AGEC[2]},{l:'45–64', v:o.a45_64, c:AGEC[3]},{l:'65+', v:o.a65, c:AGEC[4]}];
+/* Branchen: Kategorienfarben, geprüft (Nachbarpaare inkl. Farbenblindheit, hell und dunkel) */
 const secParts = o => [{l:'Land-/Forstwirtschaft', v:o.sAgr, c:'var(--s1)'},{l:'Produzierendes Gewerbe', v:o.sProd, c:'var(--s2)'},{l:'Handel, Verkehr, Gastgewerbe, IT', v:o.sTrade, c:'var(--s3)'},{l:'Finanzen, Unternehmensdienste', v:o.sFin, c:'var(--s4)'},{l:'Öffentliche und sonstige Dienste', v:o.sPub, c:'var(--s5)'}];
 function stackBlock(rowsDef, partsFn, unitNote) {
  const first = partsFn(rowsDef[0][1]);
@@ -682,6 +719,14 @@ $('#pb').addEventListener('click', e => {
 });
 const ros = [];
 function panel() {
+ if (st.view === 'cmp') {
+  after = []; charts = []; ros.splice(0).forEach(r => r.disconnect());
+  $('#tabs').innerHTML = '';
+  $('#ph').innerHTML = `<div><h2>Vergleich</h2><p>${cmp.map(cmpName).map(esc).join(' · ')}</p></div>`;
+  $('#pb').innerHTML = cmpView();
+  for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
+  after.forEach(f => f()); return;
+ }
  $('#tabs').innerHTML = TABS().map(([id,l]) => `<button role="tab" data-t="${id}" aria-selected="${id===st.tab}" tabindex="${id===st.tab?0:-1}">${l}</button>`).join('');
  const o = st.gem ? gemById(st.gem) : st.kreis ? KR[st.kreis] : st.land ? LA[st.land] : null;
  const V = st.gem ? GEMEINDE : st.kreis ? KREIS : st.land ? LAND : DE;
@@ -689,6 +734,8 @@ function panel() {
  if (st.kreis && !st.gem && !o._d) { $('#ph').innerHTML = V.head(o); $('#pb').innerHTML = '<p class="muted">Lade Kreisdaten …</p>'; return; }
  if (st.gem && !o) { $('#ph').innerHTML = `<div><h2>Lade Gemeinde …</h2><p>${GEM[st.gem.slice(0,5)]?.fail ? 'Die Gemeindedaten konnten nicht geladen werden.' : 'Gemeindedaten werden geladen.'}</p></div>`; $('#pb').innerHTML = ''; return; }
  $('#ph').innerHTML = V.head(o);
+ const cid = curId();
+ if (cid) { const on = cmp.includes(cid); $('#ph').insertAdjacentHTML('beforeend', `<button class="btn addcmp" data-cmp="${cid}" aria-pressed="${on}" ${!on && cmp.length >= CMPMAX ? 'disabled title="Höchstens drei Gebiete"' : ''}>${on ? '✓ Im Vergleich' : '＋ Vergleichen'}</button>`); }
  $('#pb').innerHTML = V[st.tab](o);
  for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
  after.forEach(f => f());
@@ -828,6 +875,48 @@ const GEMEINDE = {
   <div class="cmp">${['pop','area','dens','avgAge','a65','a0_17','fem'].map(id => cmpCard(MI[id], g, G.real, '', ['pop','area'].includes(id) ? null : k, kName(k), 'Gemeinden')).join('')}</div>
   <h3>Alle Gemeinden in ${esc(kName(k))}</h3>${table([{k:'n',l:'Gemeinde',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}], G.real, id => go(null, null, id), g.id, 'pop')}`; },
 };
+
+/* ===== Vergleich mehrerer Gebiete (höchstens drei: so viele Farben bleiben auch als Linien unterscheidbar) ===== */
+function cmpView() {
+ const items = cmp.map((id, i) => ({id, o:cmpObj(id), n:cmpName(id), c:CC[i], isL:id[0] === 'l'}));
+ if (items.some(x => !x.isL && !x.o._d)) return '<p class="muted">Lade Daten …</p>';
+ const anyK = items.some(x => !x.isL);
+ const cell = (x, html) => `<td class="n" data-l="${esc(x.n)}">${html}</td>`;
+ const rows = M.filter(m => !m.cat && !(anyK && m.only === 'L')).map(m => {
+  const vals = items.map(x => x.o[m.id]); if (vals.every(bad)) return '';
+  const mx = Math.max(...vals.filter(v => !bad(v)).map(Math.abs)) || 1, neg = vals.some(v => v < 0);
+  return `<tr><td data-l="Kennzahl">${esc(m.label)}<br><small class="muted">${esc(m.src.replace(/^Regionalatlas.*?, /, '').replace(/^Destatis, /, ''))}</small></td>${items.map(x => cell(x, `${esc(fmtM(m, x.o[m.id]))}${neg || bad(x.o[m.id]) ? '' : `<div class="mini"><i style="width:${(Math.abs(x.o[m.id]) / mx * 100).toFixed(1)}%;background:${x.c}"></i></div>`}`)).join('')}</tr>`;
+ }).join('');
+ const info = [['Art', x => x.isL ? 'Land' : x.o.typ], ['Land', x => x.isL ? '' : LA[x.o.land].name], ['Verwaltungsspitze', x => x.isL ? `${x.o.head} (${x.o.party})` : `${x.o.leader || '–'}${x.o.leaderParty && x.o.leaderParty !== '–' ? ' (' + normParty(x.o.leaderParty) + ')' : ''}`], ['Stärkste Partei BTW 2025', x => x.o.btw ? `${x.o.btw[0][0]} (${d1(x.o.btw[0][1])} %)` : '–']]
+  .map(([l, f]) => `<tr><td data-l="Kennzahl">${esc(l)}</td>${items.map(x => cell(x, esc(f(x)))).join('')}</tr>`).join('');
+ const from = anyK ? 2010 : 2000;
+ const PORD = ['CDU/CSU','AfD','SPD','Grüne','Die Linke','FDP','Sonstige'];
+ const btwParts = o => (o.btw || []).slice().sort((a, b) => PORD.indexOf(a[0]) - PORD.indexOf(b[0])).map(([p, v]) => ({l:p, v, c:pcol(p)}));
+ return `<p class="muted">Gebiete hinzufügen oder entfernen: über den Knopf „＋ Vergleichen“ bei jedem Land und Kreis oder unten in der Leiste. Bis zu drei Gebiete; die Farben gelten auch für die Umrisse auf der Karte.</p>
+  <div class="scroll"><table class="mob cmpt"><thead><tr><th>Kennzahl</th>${items.map(x => `<th class="n"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span></th>`).join('')}</tr></thead><tbody>${info}${rows}</tbody></table></div>
+  <h3>BIP je Einwohner seit ${from}</h3>${lineChart(items.map(x => ({name:x.n, pts:(x.o.gdpTS || []).filter(p => p[0] >= from), color:x.c})), {fmt: v => i0(v) + ' €', label:'BIP je Einwohner im Vergleich'})}<p class="src">Eurostat, nominal in Euro.${anyK ? ' Für Kreise liegen Werte ab 2010 vor.' : ''}</p>
+  <h3>Altersgruppen <small>${Y2.a65}</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(ageParts(x.o))}</div>`).join('')}<div class="lg">${ageParts(items[0].o).map(p => `<span class="sw"><i style="background:${p.c}"></i>${esc(p.l)}</span>`).join('')}</div><p class="src">Regionalatlas, Anteile in %. Genaue Werte erscheinen beim Darüberfahren der Segmente; Anteil unter 18 und 65+ stehen auch in der Tabelle oben.</p>
+  <h3>Bundestagswahl 2025 <small>Zweitstimmen</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(btwParts(x.o))}</div>`).join('')}<div class="lg">${PORD.map(p => `<span class="sw"><i style="background:${pcol(p)}"></i>${esc(p)}</span>`).join('')}</div>
+  <div class="scroll"><table class="mob"><thead><tr><th>Partei</th>${items.map(x => `<th class="n">${esc(x.n)}</th>`).join('')}</tr></thead><tbody>${PORD.map(p => `<tr><td data-l="Partei">${chip(p)}</td>${items.map(x => cell(x, esc(d1((x.o.btw || []).find(b => b[0] === p)?.[1]) + ' %'))).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="src">Regionalatlas; BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>`;
+}
+function openCmp(push=true) {
+ if (!cmp.length) return go();
+ st.view = 'cmp'; st.land = st.kreis = st.gem = null; tray();
+ zoomTo(pad(FULL, .03)); $('#zo').style.display = 'block'; hideTip();
+ const h = 'v-' + cmp.join(','); if (push && location.hash.slice(1) !== h) location.hash = h;
+ paint(); crumbs(); panel();
+ const lands = [...new Set(cmp.filter(id => id[0] === 'k').map(id => KR[id.slice(2)].land))];
+ Promise.all(lands.map(loadKD)).then(() => { if (st.view === 'cmp') panel(); });
+}
+$('#ph').addEventListener('click', e => { const b = e.target.closest('[data-cmp]'); if (b) { toggleCmp(b.dataset.cmp); panel(); } });
+$('#tray').addEventListener('click', e => {
+ const rm = e.target.closest('[data-rm]');
+ if (rm) { toggleCmp(rm.dataset.rm); if (st.view === 'cmp') { cmp.length ? openCmp() : go(); } else panel(); return; }
+ if (e.target.closest('[data-close]')) { go(); return; }
+ if (e.target.closest('[data-open]')) { openCmp(); if (matchMedia('(max-width:900px)').matches) $('#panel').scrollIntoView(); }
+});
+tray();
 
 fromHash();
 }
