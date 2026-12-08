@@ -67,6 +67,13 @@ for (const h of ['', 'l-09', 'k-09184']) {
   }
 }
 
+// Einstiegsseite leitet zur Karte weiter; Teilen-Knopf
+await page.goto(base + 'r/k-09162.html');
+await page.waitForFunction(() => location.hash === '#k-09162' && /München/.test(document.querySelector('#ph h2')?.textContent || ''), null, { timeout: 15000 })
+  .catch(() => problems.push('r/k-09162.html leitet nicht zu München weiter'));
+if (!/München/.test(await page.title())) problems.push('Seitentitel folgt dem Gebiet nicht: ' + await page.title());
+await page.click('[data-share]').catch(e => problems.push('Teilen-Knopf: ' + e.message.split('\n')[0]));
+
 // Tooltip und CSV-Export
 await open('');
 await page.hover('#gL path[data-l="09"]', { timeout: 5000 }).catch(e => problems.push('Hover: ' + e.message.split('\n')[0]));

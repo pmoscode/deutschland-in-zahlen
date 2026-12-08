@@ -22,6 +22,7 @@ python3 -m http.server 8000
 | `data/geo.js` | Grenzen der Länder und Kreise (Eurostat GISCO, NUTS 2024) |
 | `data/gem/<Kreis>.json` | Gemeinden eines Kreises: Grenzen (delta-kodiert) und Kennzahlen, werden beim Hineinzoomen geladen |
 | `data/kd/*.json` | Detaildaten der Kreise je Land (Texte, Zeitreihen, Alterspyramiden, Wahlen) |
+| `r/*.html` | Einstiegsseiten je Land und Kreis für Link-Vorschauen und Suchmaschinen; leiten zur Karte weiter |
 | `data/gemidx.json` | Suchindex aller Gemeinden |
 | `wappen/` | Wappen und Flaggen (Wikimedia Commons) |
 | `tools/` | Skripte zum Abrufen und Aufbereiten der Daten, Smoke-Test |
@@ -56,6 +57,8 @@ Was die Schritte tun:
 | `split.py` | lagert Kreisdetails nach `data/kd/` aus |
 | `build3.py` | Gemeindegrenzen und -kennzahlen |
 | `changed.py` | vergleicht die gebauten Daten inhaltlich mit dem letzten Commit (ohne Abrufdatum) |
+| `pages.py` | Einstiegsseiten `r/l-…html` und `r/k-…html` mit eigener Link-Vorschau, `sitemap.xml`, `robots.txt` |
+| `og.mjs` | erzeugt das Vorschaubild `og.png` (bei Bedarf von Hand) |
 | `smoke.mjs` | klickt alle Länder, Stichproben-Kreise und -Gemeinden, alle Reiter und Kennzahlen durch |
 
 **Von Hand zu pflegen** (in `tools/fetch.py`): nach einer Landtagswahl das Lemma in `WAHLEN`, nach einem Regierungswechsel im Bund `EXTRA`. Die Kartengrenzen (`tools/geo/`, NUTS 2024) liegen im Repo; neu erzeugen mit `python3 fetch.py geo` (braucht Node).

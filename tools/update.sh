@@ -10,4 +10,5 @@ PY="${PYTHON:-python3}"
 "$PY" build2.py "$ROOT"
 "$PY" split.py "$ROOT"
 "$PY" build3.py "$ROOT"
+"$PY" pages.py "$ROOT"     # Einstiegsseiten je Land/Kreis, sitemap.xml
 echo "fertig"

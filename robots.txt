@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pmoscode.github.io/deutschland-in-zahlen/sitemap.xml

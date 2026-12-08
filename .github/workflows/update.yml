@@ -59,7 +59,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B daten-update
-          git add -A data wappen
+          git add -A data wappen r sitemap.xml
           git commit -q -m "Daten aktualisiert ($month)"
           git push -f origin daten-update
           body="$(printf 'Automatische Aktualisierung aller Quellen (Destatis, Eurostat, Regionalatlas, Bundeswahlleiterin, Wikipedia, Wikidata). Smoke-Test bestanden. Bitte prüfen, bevor du mergst.\n\n'; cat changes.md)"

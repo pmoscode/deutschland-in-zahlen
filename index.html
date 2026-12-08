@@ -4,7 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deutschland in Zahlen</title>
-<meta name="claude:search" content="Interaktiver Atlas Deutschlands mit Karte aller 16 Bundesländer und 400 Landkreise und kreisfreien Städte. Man klickt sich von Deutschland über ein Land bis zum Kreis und sieht Bevölkerung, Altersaufbau, Wirtschaft, Arbeitsmarkt, Wahlergebnisse, Wappen, Geschichte, Geografie und Vergleiche. Die Karte lässt sich nach über zwanzig Kennzahlen einfärben, ein Tooltip zeigt die wichtigsten Daten. Ähnlich einem thematischen Schulatlas oder Statistik-Portal.">
+<meta name="description" content="Interaktiver Atlas Deutschlands: alle 16 Länder, 400 Kreise und rund 10.750 Gemeinden mit Bevölkerung, Altersaufbau, Wirtschaft, Arbeitsmarkt, Wahlen, Flächennutzung, Geschichte und Wappen – aus amtlichen Quellen.">
+<link rel="canonical" href="https://pmoscode.github.io/deutschland-in-zahlen/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1d2127">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Deutschland in Zahlen">
+<meta property="og:title" content="Deutschland in Zahlen – interaktiver Atlas">
+<meta property="og:description" content="Interaktiver Atlas Deutschlands: alle 16 Länder, 400 Kreise und rund 10.750 Gemeinden mit Bevölkerung, Altersaufbau, Wirtschaft, Arbeitsmarkt, Wahlen, Flächennutzung, Geschichte und Wappen – aus amtlichen Quellen.">
+<meta property="og:url" content="https://pmoscode.github.io/deutschland-in-zahlen/">
+<meta property="og:image" content="https://pmoscode.github.io/deutschland-in-zahlen/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -187,7 +200,9 @@ tr.hl{background:light-dark(#fff6cc,#3a3210)}
 .tchip i,.cmph i{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
 .tchip button{border:0;background:none;min-width:34px;min-height:34px;cursor:pointer;font-size:18px;color:var(--mute)}
 .tray .btn[disabled]{opacity:.6;cursor:default}
-.addcmp{margin-left:auto;flex:none;align-self:flex-start}
+.sharebox{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:min(320px,70vw)}
+.phact{margin-left:auto;flex:none;align-self:flex-start;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.ph{flex-wrap:wrap;gap:10px 14px}.ph img{height:56px}.ph>div:not(.phact){flex:1 1 0;min-width:0}.phact{flex-basis:100%;order:3;justify-content:flex-start;margin-left:0}}
 .addcmp[aria-pressed=true]{background:var(--soft)}
 .cmpt{table-layout:fixed}
 .cmpt th:first-child{width:30%}
@@ -752,6 +767,15 @@ function cmpCard(m, me, peers, peerLabel, ref, refLabel, allLabel) {
 const TABS = () => st.gem ? [['ueberblick','Überblick'],['vergleich','Vergleich']] : [['ueberblick','Überblick'],['bevoelkerung','Bevölkerung'],['wirtschaft','Wirtschaft'],['leben','Leben'],['politik','Politik'],['geschichte','Geschichte'],['geografie', st.kreis && hasGem(KR[st.kreis]) ? 'Gemeinden' : 'Geografie'],['vergleich','Vergleich']];
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.tab = b.dataset.t; panel(); });
 $('#tabs').addEventListener('keydown', e => { if (!['ArrowRight','ArrowLeft'].includes(e.key)) return; const t = TABS(); let i = t.findIndex(x => x[0] === st.tab) + (e.key === 'ArrowRight' ? 1 : -1); i = (i + t.length) % t.length; st.tab = t[i][0]; panel(); $('#tabs [aria-selected=true]')?.focus(); });
+/* ---------- Teilen: für Länder und Kreise die statische Seite mit eigener Link-Vorschau (r/…html) ---------- */
+document.addEventListener('click', async e => {
+ const b = e.target.closest('[data-share]'); if (!b) return;
+ const cid = curId(), url = cid ? new URL('r/' + cid + '.html', location.href.split('#')[0]).href : location.href;
+ const title = document.title;
+ if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({title, url}); } catch {} return; }
+ try { await navigator.clipboard.writeText(url); b.textContent = '✓ Link kopiert'; } catch { b.outerHTML = `<input class="sharebox" readonly value="${esc(url)}" aria-label="Link zum Kopieren">`; $('.sharebox')?.select(); return; }
+ setTimeout(() => { b.textContent = 'Link teilen'; }, 2000);
+});
 /* ---------- CSV-Export: Semikolon + BOM, damit Excel (deutsch) Umlaute und Spalten richtig liest ---------- */
 const slug = t => String(t).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80) || 'daten';
 const csvCell = v => { const t = v == null ? '' : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g,'""') + '"' : t; };
@@ -803,7 +827,7 @@ function panel() {
   after = []; charts = []; ros.splice(0).forEach(r => r.disconnect());
   $('#tabs').innerHTML = '';
   $('#ph').innerHTML = `<div><h2>Vergleich</h2><p>${cmp.map(cmpName).map(esc).join(' · ')}</p></div>`;
-  $('#pb').innerHTML = cmpView();
+  $('#pb').innerHTML = cmpView(); document.title = 'Vergleich – Deutschland in Zahlen';
   for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
   after.forEach(f => f()); return;
  }
@@ -815,7 +839,9 @@ function panel() {
  if (st.gem && !o) { $('#ph').innerHTML = `<div><h2>Lade Gemeinde …</h2><p>${GEM[st.gem.slice(0,5)]?.fail ? 'Die Gemeindedaten konnten nicht geladen werden.' : 'Gemeindedaten werden geladen.'}</p></div>`; $('#pb').innerHTML = ''; return; }
  $('#ph').innerHTML = V.head(o);
  const cid = curId();
- if (cid) { const on = cmp.includes(cid); $('#ph').insertAdjacentHTML('beforeend', `<button class="btn addcmp" data-cmp="${cid}" aria-pressed="${on}" ${!on && cmp.length >= CMPMAX ? 'disabled title="Höchstens drei Gebiete"' : ''}>${on ? '✓ Im Vergleich' : '＋ Vergleichen'}</button>`); }
+ const on = cid && cmp.includes(cid);
+ $('#ph').insertAdjacentHTML('beforeend', `<div class="phact">${cid ? `<button class="btn addcmp" data-cmp="${cid}" aria-pressed="${on}" ${!on && cmp.length >= CMPMAX ? 'disabled title="Höchstens drei Gebiete"' : ''}>${on ? '✓ Im Vergleich' : '＋ Vergleichen'}</button>` : ''}<button class="btn" type="button" data-share>Link teilen</button></div>`);
+ document.title = ($('#ph h2')?.textContent && (st.land || st.kreis || st.gem) ? $('#ph h2').textContent + ' – ' : '') + 'Deutschland in Zahlen';
  $('#pb').innerHTML = V[st.tab](o);
  for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
  after.forEach(f => f());
