@@ -19,6 +19,9 @@ WPTITLE = {'04': 'Freie Hansestadt Bremen'}
 ABBR = {'01': 'SH', '02': 'HH', '03': 'NI', '04': 'HB', '05': 'NW', '06': 'HE', '07': 'RP', '08': 'BW', '09': 'BY',
         '10': 'SL', '11': 'BE', '12': 'BB', '13': 'MV', '14': 'SN', '15': 'ST', '16': 'TH'}
 
+# Wappen, die in der Infobox fehlen (Dateiname aus Wikidata P94)
+COA_FIX = {'09761': 'DEU Augsburg COA 1811.svg', '16052': 'Wappen Gera.svg', '08222': 'Wappen Mannheim.svg'}
+
 def trim(t, n):
     t = re.sub(r'\s*\(\s*[;,]?\s*\)', '', t or '')
     t = re.sub(r'\s+', ' ', t).strip()
@@ -179,7 +182,7 @@ for key, r in dk.items():
         web=web or None, wp=p['final'],
         gdp=gdp3.get((r[3], 'MIO_EUR')), gdpHab=gdp3.get((r[3], 'EUR_HAB')), medAge=age3.get(r[3]),
         intro=trim(' '.join(intro[:2]), 700), hist=trim(section(wt, 'Geschichte', 2, 800), 800),
-        coa=('K' + key) if wap else (laender[land]['coa'] if key in ('11000', '02000') else None),
+        coa=('K' + key) if (wap := wap or COA_FIX.get(key)) else (laender[land]['coa'] if key in ('11000', '02000') else None),
     )
     rec['leader'] = re.sub(r'^[^()]*\([^()]*\)(?=[A-ZÄÖÜ])', '', rec['leader'] or '')
     mm = re.match(r'^(.*?)\s*\(([^()]+)\)\s*$', rec['leader'] or '')
