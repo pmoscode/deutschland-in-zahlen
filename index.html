@@ -995,6 +995,19 @@ const KREIS = {
 };
 
 /* ===== Gemeinde ===== */
+/* Bevölkerungsentwicklung der Gemeinde als Dichte-Reihe (Regionalatlas hat je Gemeinde keine Einwohner-Reihe) */
+function gemTS(g, k) {
+ if (!g.dTS || g.dTS.length < 4) return '';
+ const pts = g.dTS.slice(1).map((v, i) => [g.dTS[0] + i, v]).filter(p => !bad(p[1]));
+ if (pts.length < 3) return '';
+ const series = [{name: g.n, pts, color: 'var(--acc)'}];
+ if ((k.densTS || []).length) series.push({name: kName(k), pts: k.densTS.filter(p => p[0] >= pts[0][0]), color: 'var(--mute)', thin: true});
+ const a = pts[0], z = pts[pts.length-1], y22 = pts.find(p => p[0] === 2022), y21 = pts.find(p => p[0] === 2021);
+ const ch = y22 && a[0] < 2022 ? null : (z[1] / a[1] - 1) * 100;  /* über den Zensus-Bruch hinweg keine Prozentangabe */
+ const ch22 = y22 && z[0] > 2022 ? (z[1] / y22[1] - 1) * 100 : null;
+ return `<h3>Einwohner je km² <small>${a[0]}–${z[0]}${ch22 != null ? ' · seit 2022 ' + sg1(ch22) + ' %' : ch != null ? ' · ' + sg1(ch) + ' %' : ''}</small></h3>${lineChart(series, {fmt: v => i0(v), label: 'Einwohner je km² ' + g.n, h: 200, ...(a[0] < 2022 && y21 ? {brk: 2022} : {})})}
+  <p class="src">Regionalatlas, Gebietsstand des jeweiligen Jahres. Bei gleicher Fläche entspricht die Dichte der Einwohnerentwicklung; Sprünge entstehen durch Eingemeindungen und die Neuberechnung nach dem Zensus 2022.</p>`;
+}
 const GEMEINDE = {
  head: g => { const k = KR[g.kreis]; return `${img(k.coa,'Wappen '+kName(k))}<div><h2>${esc(g.n)}</h2><p>${esc(g.t)}${g.x && g.x !== g.t ? ' (' + esc(g.x) + ')' : ''} · ${esc(kName(k))} · ${esc(LA[k.land].name)}</p></div>`; },
  ueberblick: g => { const k = KR[g.kreis], G = GEM[g.kreis], rank = G.real.slice().sort((a,b) => (b.pop||0)-(a.pop||0)).findIndex(x => x.id === g.id) + 1;
@@ -1002,6 +1015,7 @@ const GEMEINDE = {
   return `<div class="kpis">${kpi('Einwohner', i0(g.pop), ST)}${kpi('Fläche', d1(g.area)+' km²')}${kpi('Einwohner je km²', i0(g.dens))}${kpi('Durchschnittsalter', fmtM(MI.avgAge, g.avgAge), Y2.avgAge)}${kpi('Anteil 65+', fmtM(MI.a65, g.a65), Y2.a65)}${kpi('Frauenanteil', fmtM(MI.fem, g.fem), '2024')}</div>
   <p class="small muted" style="margin-top:8px">Das Wappen oben ist das des Kreises. Gemeindewappen sind nicht enthalten (über 10.000 Bilder).</p>
   <h3>Steckbrief</h3>${facts([['Amtlicher Name', g.n + (g.x ? ', ' + g.x : '')],['Art', g.t],['Gemeindeverband', g.vb || 'keiner (verbandsfrei)'],['Kreis', `<a href="#k-${esc(k.id)}">${esc(kName(k))}</a> (${esc(k.typ)})`, true],['Land', LA[k.land].name],['Rang im Kreis', `Nr. ${rank} von ${G.real.length} Gemeinden nach Einwohnern`],['Einwohner', `${i0(g.pop)} (${i0(g.m)} Männer, ${i0(g.f)} Frauen)`],['Postleitzahl', g.plz],['Grad der Verstädterung', g.urb],['Reisegebiet', g.reise],['Lage (Mittelpunkt)', g.lat ? `${g.lat.toLocaleString('de-DE',{maximumFractionDigits:3})}° N, ${g.lon.toLocaleString('de-DE',{maximumFractionDigits:3})}° O` : ''],['Regionalschlüssel', g.id]])}
+  ${gemTS(g, k)}
   <h3>Altersgruppen im Vergleich <small>${Y2.a65}</small></h3>${stackBlock([[g.n, g], [kName(k), k]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %. Die Werte in der Legende gelten für ' + g.n + '.')}
   <h3>Flächennutzung</h3>${stackBlock([[g.n, g], [kName(k), k]], luParts, luNote(g.n))}
   <div class="kpis">${kpi(MI.svProEw.label, fmtM(MI.svProEw, g.svProEw), kName(k) + ': ' + fmtM(MI.svProEw, k.svProEw))}${kpi(MI.efh.label, fmtM(MI.efh, g.efh), kName(k) + ': ' + fmtM(MI.efh, k.efh))}</div>

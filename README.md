@@ -50,7 +50,7 @@ Was die Schritte tun:
 | Skript | Aufgabe |
 |---|---|
 | `fetch.py` | lädt alle Rohdaten nach `tools/dl*/` (nicht im Repo); Jahrgänge werden automatisch bestimmt |
-| `fetchra.py`, `fetchts.py`, `fetchra2.py`, `fetchgem.py` | Regionalatlas: Kennzahlen, Zeitreihen, weitere Themen, Gemeinden (von `fetch.py` aufgerufen) |
+| `fetchra.py`, `fetchts.py`, `fetchra2.py`, `fetchgem.py` | Regionalatlas: Kennzahlen, Zeitreihen (auch Dichte je Gemeinde seit 2011), weitere Themen, Gemeinden (von `fetch.py` aufgerufen) |
 | `build.py` | Grunddaten (Destatis, Eurostat, Wikipedia, Wikidata), Grenzen, Wappenliste |
 | `dlimg.py` | lädt fehlende Wappen und Flaggen |
 | `build2.py` | Regionalatlas, Zeitreihen, Alterspyramiden, Wahlen, Geografie |
