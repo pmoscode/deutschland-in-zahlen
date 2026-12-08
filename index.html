@@ -650,7 +650,7 @@ function table(cols, rows, onPick, hl, sortKey, desc=true) {
  const draw = () => {
   const c = cols.find(c => c.k === sortKey) || cols[0];
   const sorted = rows.slice().sort((a,b) => { const x = c.v(a), y = c.v(b); const r = typeof x === 'string' ? String(x).localeCompare(String(y),'de') : (x ?? -1e15) - (y ?? -1e15); return desc ? -r : r; });
-  return `<table class="sortable mob"><thead><tr>${cols.map(c => `<th class="${c.n?'n':''}" data-k="${c.k}" ${c.k===sortKey?`aria-sort="${desc?'descending':'ascending'}"`:''}>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${sorted.map(r => `<tr data-id="${esc(r.id)}" class="${r.id===hl?'hl':''}">${cols.map(c => `<td class="${c.n?'n':''}" data-l="${esc(c.l)}">${c.h ? c.h(r) : esc(c.f ? c.f(c.v(r)) : c.v(r))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table class="sortable mob"><thead><tr>${cols.map(c => `<th class="${c.n?'n':''}" data-k="${c.k}" ${c.sub ? `data-sub="${esc(c.sub)}"` : ''} ${c.k===sortKey?`aria-sort="${desc?'descending':'ascending'}"`:''}>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${sorted.map(r => `<tr data-id="${esc(r.id)}" class="${r.id===hl?'hl':''}">${cols.map(c => `<td class="${c.n?'n':''}" data-l="${esc(c.l)}">${c.h ? c.h(r) : esc(c.f ? c.f(c.v(r)) : c.v(r))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
  };
  after.push(() => { const el = document.getElementById(id); if (!el) return;
   el.addEventListener('click', e => { const th = e.target.closest('th'); if (th) { if (sortKey === th.dataset.k) desc = !desc; else { sortKey = th.dataset.k; desc = !(cols.find(c=>c.k===sortKey).s); } el.innerHTML = draw(); return; } const tr = e.target.closest('tr[data-id]'); if (tr) onPick(tr.dataset.id); });
@@ -786,8 +786,18 @@ function csvDl(name, rows) {
  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const cellTxt = c => c.innerText.replace(/\s+/g,' ').trim();
-const tableRows = t => [...t.rows].map(tr => [...tr.cells].map(cellTxt));
+/* Spalten mit Zusatzzeile (th[data-sub]) werden in zwei CSV-Spalten getrennt: Name | Art, Spitze | Partei */
+const htmlTxt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g,' ').trim(); };
+function tableRows(t) {
+ const subs = [...(t.tHead?.rows[0]?.cells || [])].map(th => th.dataset.sub || null);
+ return [...t.rows].map((tr, ri) => [...tr.cells].flatMap((c, i) => {
+  if (!subs[i]) return [cellTxt(c)];
+  if (ri === 0 && tr.parentElement.tagName === 'THEAD') return [cellTxt(c), subs[i]];
+  const [a, ...b] = c.innerHTML.split(/<br\s*\/?>/i); return [htmlTxt(a), htmlTxt(b.join(' '))];
+ }));
+}
 function tableTitle(t) {
+ if (t.dataset.title) return t.dataset.title;
  let n = t.closest('.scroll') || t;
  while (n && n.previousElementSibling) { n = n.previousElementSibling; if (n.tagName === 'H3') return n.firstChild?.textContent?.trim() || n.innerText; }
  return '';
@@ -803,7 +813,7 @@ new MutationObserver(addCsvButtons).observe($('#pb'), {childList:true, subtree:t
 document.addEventListener('click', e => {
  const b = e.target.closest('[data-csv]'); if (!b || b.tagName !== 'BUTTON') return;
  const host = b.parentElement.nextElementSibling; const t = host?.tagName === 'TABLE' ? host : host?.querySelector('table'); if (!t) return;
- const head = $('#ph h2')?.innerText || 'Deutschland';
+ const head = st.view === 'cmp' ? 'Vergleich ' + cmp.map(cmpName).join(' ') : $('#ph h2')?.innerText || 'Deutschland';
  csvDl(head + ' ' + tableTitle(t), tableRows(t));
 });
 $('#mapcsv').addEventListener('click', () => {
@@ -942,8 +952,8 @@ const LAND = {
   return `<p class="muted">So steht ${esc(l.name)} im Vergleich zu allen 16 Ländern. Der rote Strich zeigt die Position zwischen dem niedrigsten und dem höchsten Land.</p>
   <div class="cmp">${CMP.map(id => cmpCard(MI[id], l, LL, 'Länder', de, 'Deutschland', 'Länder')).join('')}</div>
   <h3>Kreise in ${esc(l.name)}</h3>${table([
-  {k:'name',l:'Kreis',v:r=>kName(r),h:r=>`<b>${esc(kName(r))}</b><br><small class="muted">${esc(r.typ)}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},
-  {k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1},{k:'lead',l:'Spitze',v:r=>r.leader,h:r=>`${esc(r.leader)}<br>${chip(normParty(r.leaderParty))}`,s:1}],
+  {k:'name',l:'Kreis',sub:'Art',v:r=>kName(r),h:r=>`<b>${esc(kName(r))}</b><br><small class="muted">${esc(r.typ)}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},
+  {k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1},{k:'lead',l:'Spitze',sub:'Partei',v:r=>r.leader,h:r=>`${esc(r.leader)}<br>${chip(normParty(r.leaderParty))}`,s:1}],
   l.kreise, id => go(null, id), null, 'pop')}`; },
 };
 
@@ -974,7 +984,7 @@ const KREIS = {
  geschichte: k => `${facts([['Gegründet / heutige Form', k.founded ? (/^\d{4}-\d\d-\d\d$/.test(k.founded) ? new Date(k.founded+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}) : k.founded) : '']])}<h3>Geschichte</h3><p class="lead">${esc(k.hist || 'Keine Zusammenfassung verfügbar.')}</p><p class="links"><a href="${wp(k.wp)}#Geschichte">Weiterlesen auf Wikipedia</a></p>`,
  geografie: k => `${facts([['Fläche', d1(k.area) + ' km²'],['Gemeinden', k.nGem > 1 ? `${i0(k.nGem)}, davon ${i0(k.nStadt)} Städte` : 'kreisfreie Stadt (eine Gemeinde)'],['Regierungsbezirk',k.rb],['Land',LA[k.land].name]])}
   ${GEM[k.id]?.list ? `<h3>Alle ${GEM[k.id].real.length} Gemeinden</h3><p class="muted">Klick auf eine Spalte sortiert, Klick auf eine Zeile öffnet die Gemeinde. Auf der Karte ist ${esc(kName(k))} nach Gemeinden eingefärbt.</p>${table([
-   {k:'n',l:'Gemeinde',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b><br><small class="muted">${esc(r.t)}${r.vb ? ' · ' + esc(r.vb) : ''}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}],
+   {k:'n',l:'Gemeinde',sub:'Typ · Verband',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b><br><small class="muted">${esc(r.t)}${r.vb ? ' · ' + esc(r.vb) : ''}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}],
    GEM[k.id].real, id => go(null, null, id), null, 'pop')}<p class="src">Destatis Gemeindeverzeichnis ${ST}; Alter: Regionalatlas ${esc(Y2.avgAge)}.</p>` : hasGem(k) && !GEM[k.id]?.fail ? '<p class="muted">Gemeinden werden geladen …</p>' : k.topGem?.length > 1 ? `<h3>Größte Gemeinden</h3><div class="scroll"><table class="mob"><thead><tr><th>Gemeinde</th><th class="n">Einwohner</th><th class="n">Fläche km²</th><th class="n">Einw./km²</th></tr></thead><tbody>${k.topGem.map(g => `<tr><td data-l="Gemeinde"><b>${esc(g[0])}</b></td><td class="n" data-l="Einwohner">${i0(g[1])}</td><td class="n" data-l="Fläche">${d1(g[2])}</td><td class="n" data-l="Einw./km²">${i0(g[1]/g[2])}</td></tr>`).join('')}</tbody></table></div><p class="src">Destatis Gemeindeverzeichnis, 31.12.2024. Die ${k.topGem.length} einwohnerstärksten von ${i0(k.nGem)} Gemeinden.</p>` : ''}
   <h3>UNESCO-Welterbe</h3>${k.welterbe?.length ? `<ul>${k.welterbe.map(w => `<li><b>${esc(w[0])}</b> <span class="muted">· seit ${esc(w[1])} · ${esc(w[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Keine Welterbestätte in diesem Kreis.</p>'}
   <p><button class="btn" data-totab="geografie" data-land="${k.land}">Nationalparks, Berge und Feiertage in ${esc(LA[k.land].name)} →</button></p>`,
@@ -1017,10 +1027,10 @@ function cmpView() {
  const info = [['Art', x => x.isL ? 'Land' : x.o.typ], ['Land', x => x.isL ? '' : LA[x.o.land].name], ['Verwaltungsspitze', x => x.isL ? `${x.o.head} (${x.o.party})` : `${x.o.leader || '–'}${x.o.leaderParty && x.o.leaderParty !== '–' ? ' (' + normParty(x.o.leaderParty) + ')' : ''}`], ['Stärkste Partei BTW 2025', x => x.o.btw ? `${x.o.btw[0][0]} (${d1(x.o.btw[0][1])} %)` : '–']]
   .map(([l, f]) => `<tr><td data-l="Kennzahl">${esc(l)}</td>${items.map(x => cell(x, esc(f(x)))).join('')}</tr>`).join('');
  const from = anyK ? 2010 : 2000;
- const PORD = ['CDU/CSU','AfD','SPD','Grüne','Die Linke','FDP','Sonstige'];
+ const PORD = ['CDU/CSU','AfD','SPD','Grüne','Die Linke','BSW','FDP','Freie Wähler','Sonstige'];
  const btwParts = o => (o.btw || []).slice().sort((a, b) => PORD.indexOf(a[0]) - PORD.indexOf(b[0])).map(([p, v]) => ({l:p, v, c:pcol(p)}));
  return `<p class="muted">Gebiete hinzufügen oder entfernen: über den Knopf „＋ Vergleichen“ bei jedem Land und Kreis oder unten in der Leiste. Bis zu drei Gebiete; die Farben gelten auch für die Umrisse auf der Karte.</p>
-  <div class="scroll"><table class="mob cmpt"><thead><tr><th>Kennzahl</th>${items.map(x => `<th class="n"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span></th>`).join('')}</tr></thead><tbody>${info}${rows}</tbody></table></div>
+  <div class="scroll"><table class="mob cmpt" data-title="Kennzahlen"><thead><tr><th>Kennzahl</th>${items.map(x => `<th class="n"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span></th>`).join('')}</tr></thead><tbody>${info}${rows}</tbody></table></div>
   <h3>BIP je Einwohner seit ${from}</h3>${lineChart(items.map(x => ({name:x.n, pts:(x.o.gdpTS || []).filter(p => p[0] >= from), color:x.c})), {fmt: v => i0(v) + ' €', label:'BIP je Einwohner im Vergleich'})}<p class="src">Eurostat, nominal in Euro.${anyK ? ' Für Kreise liegen Werte ab 2010 vor.' : ''}</p>
   <h3>Arbeitslosenquote seit 2001</h3>${lineChart(items.map(x => ({name:x.n, pts:x.o.alqTS || [], color:x.c})), {fmt: v => d1(v) + ' %', label:'Arbeitslosenquote im Vergleich', h:220})}<p class="src">Regionalatlas, Gebietsstand des jeweiligen Jahres.</p>
   <h3>Altersgruppen <small>${Y2.a65}</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(ageParts(x.o))}</div>`).join('')}<div class="lg">${ageParts(items[0].o).map(p => `<span class="sw"><i style="background:${p.c}"></i>${esc(p.l)}</span>`).join('')}</div><p class="src">Regionalatlas, Anteile in %. Genaue Werte erscheinen beim Darüberfahren der Segmente; Anteil unter 18 und 65+ stehen auch in der Tabelle oben.</p>
