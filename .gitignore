@@ -1,0 +1,6 @@
+.DS_Store
+tools/dl/
+tools/dl2/
+tools/dl3/
+tools/venv/
+__pycache__/

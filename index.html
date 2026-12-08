@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deutschland in Zahlen</title>
+<meta name="claude:search" content="Interaktiver Atlas Deutschlands mit Karte aller 16 Bundesländer und 400 Landkreise und kreisfreien Städte. Man klickt sich von Deutschland über ein Land bis zum Kreis und sieht Bevölkerung, Altersaufbau, Wirtschaft, Arbeitsmarkt, Wahlergebnisse, Wappen, Geschichte, Geografie und Vergleiche. Die Karte lässt sich nach über zwanzig Kennzahlen einfärben, ein Tooltip zeigt die wichtigsten Daten. Ähnlich einem thematischen Schulatlas oder Statistik-Portal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlicher, moderner Atlas – präzise wie ein Statistisches Jahrbuch, aber zum Anfassen.
+   IDEA: eine thematische Atlas-Tafel: die Karte ist das Bild, das Panel daneben der Begleittext.
+   PICTURE: die Deutschlandkarte, eingefärbt nach Kennzahl, zoombar von Bund → Land → Kreis.
+   COLOUR and TYPE: Weiß, Tinte, Gold → Rot → Dunkelrot als Skala; Schwarz-Rot-Gold nur im Kopf. Barlow Semi Condensed (DIN-Anmutung) + Source Sans 3.
+   LAYOUT: Kopf mit Suche, darunter Karte links / Panel mit Reitern rechts; unter 900px gestapelt. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121417);--ink:light-dark(#121417,#eef0f2);--mute:light-dark(#5c636b,#a3abb4);
+ --line:light-dark(#e3e5e8,#2a2f35);--soft:light-dark(#f4f5f6,#1a1e23);--card:light-dark(#ffffff,#171a1f);
+ --gold:#ffce00;--red:#dd0000;--acc:light-dark(#b3120f,#ff6b5a);
+ --kline:light-dark(rgba(20,22,25,.28),rgba(238,240,242,.22));--lline:light-dark(#121417,#eef0f2);
+ --cdu:light-dark(#2d2d2d,#c9c9c9);
+ --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);
+ --grid:light-dark(#eceef0,#262a30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Semi Condensed","Arial Narrow",sans-serif;letter-spacing:.005em}
+a{color:var(--acc)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:#232830;color:#fff;position:relative}
+header::after{content:"";display:block;height:8px;background:linear-gradient(90deg,#000 0 33.3%,var(--red) 33.3% 66.6%,var(--gold) 66.6%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 light-dark(transparent,rgba(255,255,255,.28))}
+.hd{max-width:1480px;margin:0 auto;padding:14px max(3vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.hd h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+.hd p{margin:0;color:#c7c9cc;font-size:15px}
+.brand{flex:1 1 300px}
+.search{position:relative;flex:0 1 380px;width:100%}
+.search input{width:100%;height:44px;border-radius:10px;border:1px solid #4a505a;background:#2e343d;color:#fff;padding:0 14px;font-size:16px}
+.search input::placeholder{color:#a9afb7}
+.sr{position:absolute;z-index:30;left:0;right:0;top:48px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.25);max-height:360px;overflow:auto;display:none}
+.sr button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:9px 12px;min-height:44px;cursor:pointer}
+.sr button:hover,.sr button.on{background:var(--soft)}
+.sr small{color:var(--mute);margin-left:auto;white-space:nowrap}
+main{max-width:1480px;margin:0 auto;padding:16px max(3vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start}
+.mapcol{position:sticky;top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-weight:600;flex:1 1 auto}
+.crumb button{border:0;background:none;padding:6px 4px;cursor:pointer;color:var(--acc);font-weight:600;min-height:36px}
+.crumb span{color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:8px 12px;min-height:40px;cursor:pointer;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px;max-width:100%}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.map{position:relative;background:var(--soft);border-radius:16px;overflow:hidden}
+.map svg{display:block;width:100%;height:min(76vh,860px);touch-action:manipulation}
+.map path{vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .25s,opacity .25s}
+#gK path{stroke:var(--kline);stroke-width:.6;cursor:pointer}
+#gK path.dim{opacity:.22}
+#gL path{fill:transparent;stroke:none;cursor:pointer}
+#gL.inactive path{pointer-events:none;fill:transparent!important}
+#gB path{fill:none;stroke:var(--lline);stroke-width:1.3;pointer-events:none}
+#gH path{fill:none;stroke:var(--gold);stroke-width:3.2;pointer-events:none}
+#gK path:hover{stroke:var(--ink);stroke-width:2}
+#gG path{stroke:var(--kline);stroke-width:.6;cursor:pointer}
+#gG path:hover{stroke:var(--ink);stroke-width:2}
+#gG path.free{cursor:default}
+#gL path:hover{fill-opacity:.8}
+.zoomout{position:absolute;left:12px;top:12px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer;font-weight:600;display:none}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35;box-shadow:0 10px 28px rgba(0,0,0,.22);display:none;width:max-content;min-width:250px;max-width:min(360px,calc(100% - 16px));z-index:5;overflow-wrap:break-word}
+.tip .tt{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.tip .tt img{height:34px;width:auto;max-width:40px;object-fit:contain}
+.tip .tt b{font-size:16px;display:block;line-height:1.15}
+.tip .tt>div{flex:1 1 auto}
+.tip table{width:100%}
+.tip .tt small{color:var(--mute)}
+.tip table{font-size:14px}
+.tip td{padding:3px 0;border-bottom:1px solid var(--line)}
+.tip td+td{text-align:right;font-weight:600;padding-left:12px}
+.tip td:first-child{width:45%}
+.tip tr:last-child td{border-bottom:0}
+.tip .cur td{color:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute)}
+.ramp{display:flex;flex:1 1 260px}
+.ramp div{flex:1;text-align:center;white-space:nowrap}
+.ramp i{display:block;height:12px;margin:0 1px}
+.ramp div:first-child i{border-radius:6px 0 0 6px}.ramp div:last-child i{border-radius:0 6px 6px 0}
+.sw{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sw i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.src{font-size:13px;color:var(--mute);margin:6px 0 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ph{display:flex;gap:16px;align-items:center;padding:18px 20px 14px}
+.ph img{height:72px;width:auto;max-width:96px;object-fit:contain}
+.ph .flag{height:40px;border:1px solid light-dark(#c3c8ce,rgba(255,255,255,.5))}
+.ph h2{margin:0;font-size:32px;line-height:1.05;text-wrap:balance}
+.ph p{margin:2px 0 0;color:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:0;padding:0 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.tabs button{border:0;background:none;padding:10px 9px;min-height:44px;cursor:pointer;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap;flex:none}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.pb{padding:18px 20px 22px}
+.pb h3{font-size:22px;margin:26px 0 8px;line-height:1.15}
+.pb h3:first-child{margin-top:0}
+.pb h3 small{font-family:"Source Sans 3",sans-serif;font-size:14px;color:var(--mute);font-weight:400;margin-left:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpi{background:var(--card);padding:10px 12px;box-shadow:0 0 0 1px var(--line)}
+.kpi span{display:block;font-size:13px;color:var(--mute)}
+.kpi b{font-family:"Barlow Semi Condensed",sans-serif;font-size:26px;line-height:1.15;font-weight:600;white-space:nowrap}
+.kpi small{color:var(--mute);font-size:13px}
+dl.facts{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);margin:0;border-top:1px solid var(--line)}
+dl.facts dt,dl.facts dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+dl.facts dt{color:var(--mute);padding-right:12px}
+.lead{font-size:17px;max-width:70ch}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.note{background:var(--soft);border-left:4px solid var(--gold);padding:10px 12px;border-radius:6px;font-size:15px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.person{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.person span{color:var(--mute);flex:0 0 13em}
+.person b{font-size:18px}
+.hemi{width:100%;max-width:460px;display:block;margin:4px auto 0}
+.seats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;justify-content:center}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap;user-select:none}
+.sortable th{cursor:pointer}
+th[aria-sort]::after{content:" ↓"}th[aria-sort=ascending]::after{content:" ↑"}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sortable tbody tr{cursor:pointer}.sortable tbody tr:hover{background:var(--soft)}
+tr.hl{background:light-dark(#fff6cc,#3a3210)}
+.scroll{overflow-x:auto}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 12px}
+.tl li::before{content:"";position:absolute;left:-25px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--gold);border:2px solid var(--card)}
+.tl b{font-family:"Barlow Semi Condensed",sans-serif;font-size:18px;margin-right:8px}
+.tl em{font-style:normal;font-weight:600}
+/* horizontale Balken */
+.bars .r{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.bars .r.click{cursor:pointer;border-radius:6px}.bars .r.click:hover{background:var(--soft)}
+.bars .t{background:var(--soft);border-radius:4px;height:14px;overflow:hidden}
+.bars .t i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--acc)}
+.bars .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:4.5em}
+.bars .v small{color:var(--mute);margin-left:6px}
+.bars .r.me span{font-weight:700}
+.up{color:light-dark(#1d7a35,#5fd07a)}.down{color:light-dark(#b3261e,#ff7b70)}
+/* Vergleichskarten */
+.cmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.cc{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cc h4{margin:0;font-size:15px;font-weight:600;color:var(--mute)}
+.cc .big{font-family:"Barlow Semi Condensed",sans-serif;font-size:28px;font-weight:600;line-height:1.1;white-space:nowrap}
+.cc .say{font-size:15px;margin:2px 0 10px}
+.cc .bars .r{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;font-size:14px;padding:2px 0}
+.cc .bars .t{height:10px}
+.cc .pct{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--soft),light-dark(#d5d9de,#3a4049));margin:12px 0 4px}
+.cc .pct i{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--acc);transform:translateX(-2px)}
+.cc .ends{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.cc .ends span:last-child{text-align:right}
+/* Diagramme */
+.fig{position:relative;height:240px;margin:4px 0 6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .ct{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.15);display:none;white-space:nowrap;z-index:2}
+.fig text{font-size:12px;fill:var(--mute);font-family:"Source Sans 3",sans-serif}
+.stack{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden;margin:4px 0}
+.stack i{display:block;height:100%;min-width:2px}
+.stackrow{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:6px}
+.pyr{display:grid;grid-template-columns:minmax(0,1fr) 3.4em minmax(0,1fr);gap:2px 6px;font-size:12px;align-items:center}
+.pyr .m{display:flex;justify-content:flex-end}.pyr .m i,.pyr .f i{display:block;height:9px}
+.pyr .m i{background:var(--s1);border-radius:3px 0 0 3px}.pyr .f i{background:var(--s2);border-radius:0 3px 3px 0}
+.pyr .a{text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+.pyr .hd{font-size:13px;font-weight:600;color:var(--ink)}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 24px}
+.links a{margin-right:14px}
+footer{max-width:1480px;margin:0 auto;padding:8px max(3vw,16px) 40px;color:var(--mute);font-size:14px}
+footer h2{font-size:22px;color:var(--ink);margin:0 0 6px}
+footer ul{padding-left:18px;margin:6px 0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}.map svg{height:min(70vh,640px)}}
+@media(max-width:600px){.hd h1{font-size:28px}.ph h2{font-size:26px}.ph img{height:56px}dl.facts{grid-template-columns:minmax(0,1fr)}dl.facts dt{border-bottom:0;padding-bottom:0}.person span{flex-basis:100%}.kpi b{font-size:22px}table{font-size:13px}.bars .r{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) auto}
+ .mob thead{display:none}.mob tr{display:grid;padding-block:10px}.mob td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.mob td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.mob td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.map path{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="hd">
+ <div class="brand"><h1>Deutschland in Zahlen</h1><p>16 Länder · 400 Kreise · 10.752 Gemeinden · Bevölkerung, Wirtschaft, Wahlen, Geschichte, Geografie</p></div>
+ <div class="search" role="search"><input id="q" type="search" placeholder="Land, Kreis, Stadt oder Gemeinde suchen …" autocomplete="off" aria-label="Suche"><div class="sr" id="sr" role="listbox"></div></div>
+</div></header>
+<main>
+ <section class="mapcol" aria-label="Karte">
+  <div class="bar">
+   <nav class="crumb" id="crumb" aria-label="Pfad"></nav>
+   <div class="seg" id="lvl" role="group" aria-label="Ebene"><button data-l="laender" aria-pressed="true">Länder</button><button data-l="kreise" aria-pressed="false">Kreise</button></div>
+   <select id="metric" aria-label="Kennzahl"></select>
+  </div>
+  <div class="map" id="map">
+   <svg id="svg" role="img" aria-label="Karte Deutschlands"><g id="gL"></g><g id="gK"></g><g id="gG"></g><g id="gB"></g><g id="gH"></g></svg>
+   <button class="zoomout" id="zo">← Deutschland</button>
+   <div class="tip" id="tip"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p class="src" id="msrc"></p>
+ </section>
+ <section class="panel" aria-live="polite">
+  <div class="ph" id="ph"><div><h2>Lade Daten …</h2><p>Karte und Kennzahlen werden geladen.</p></div></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="pb" id="pb"></div>
+ </section>
+</main>
+<footer>
+ <h2>Quellen</h2>
+ <ul>
+  <li>Fläche, Bevölkerung (31.12.2024, Basis Zensus 2022), alle Gemeinden mit PLZ, Gemeindeverband und Grad der Verstädterung: <a href="https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html">Statistisches Bundesamt, Gemeindeverzeichnis</a></li>
+  <li>Arbeitslosenquote, verfügbares Einkommen, Erwerbstätige nach Branchen, Pkw-Dichte, Krankenhausbetten, Altersgruppen, Bevölkerungsbewegung, Armutsgefährdung, Bundestagswahl 2025 je Kreis: <a href="https://regionalatlas.statistikportal.de/">Regionalatlas der Statistischen Ämter des Bundes und der Länder</a></li>
+  <li>BIP und Zeitreihen, Bevölkerung 2014–2025, Altersaufbau, Medianalter, Arbeitslosenquote nach ILO, Lebenserwartung: <a href="https://ec.europa.eu/eurostat/web/regions/database">Eurostat Regionalstatistik</a></li>
+  <li>Gemeindegrenzen (Stand 2024), Altersgruppen und Durchschnittsalter der Gemeinden: Regionalatlas Deutschland, © GeoBasis-DE / BKG</li>
+  <li>Kartengrundlage: <a href="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics">Eurostat GISCO, NUTS 2024, 1:3 Mio.</a> © EuroGeographics</li>
+  <li>Politik, Wahlen, Geschichte, Kfz-Kennzeichen, Verwaltungsspitzen, Wappen, Flaggen, Feiertage, Nationalparks, Welterbe, höchste Berge: <a href="https://de.wikipedia.org/">Wikipedia</a> (CC BY-SA) und <a href="https://www.wikidata.org/">Wikidata</a></li>
+ </ul>
+ <p>Abgerufen am 08.12.2026. Personen und Mehrheiten können sich seitdem geändert haben. Das Jahr jeder Kennzahl steht an der Zahl.</p>
+</footer>
+<script src="data/geo.js"></script>
+<script src="data/data.js"></script>
+<script>
+{
+const D = window.DATA, G = window.GEO, Y = D.de.years, Y2 = D.stand.years2.ra;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf0 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0}), nf1 = new Intl.NumberFormat('de-DE', {minimumFractionDigits:1, maximumFractionDigits:1});
+const bad = v => v == null || isNaN(v);
+const i0 = v => bad(v) ? '–' : nf0.format(+v), d1 = v => bad(v) ? '–' : nf1.format(+v);
+const sg1 = v => bad(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '±') + nf1.format(Math.abs(v));
+const pc = v => bad(v) ? '–' : nf1.format(+v) + ' %';
+const LA = D.laender, KR = D.kreise, KL = Object.values(KR), LL = Object.values(LA);
+const NUM = ['area','pop','m','f','dens','capPop','gdp','gdpHab','medAge','unemp','life','auslaender'];
+const kreisByNuts = {}, landByNuts = {};
+for (const k of KL) { kreisByNuts[k.nuts] = k; for (const f of NUM) if (k[f] != null) k[f] = +k[f]; k.fem = k.f / k.pop * 100; }
+for (const l of LL) { landByNuts[l.nuts] = l; for (const f of NUM) if (l[f] != null) l[f] = +l[f]; l.fem = l.f / l.pop * 100; l.kreise = KL.filter(k => k.land === l.id); }
+const kName = k => k.short || k.name;
+const median = a => { const s = a.filter(v => !bad(v)).sort((x,y)=>x-y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
+
+/* ---------- Parteien ---------- */
+const PC = [[/^(cdu\/csu|union)$/,'var(--cdu)'],[/cdu/,'var(--cdu)'],[/csu/,'#0570b0'],[/spd/,'#e3000f'],[/grün/,'#3f9c35'],[/fdp/,'#e6c300'],[/linke/,'#be3075'],[/afd/,'#009ee0'],[/bsw/,'#7b2450'],[/^(fw|freie w|fwg|fw\(b)/,'#f29100'],[/ssw/,'#003c8f'],[/^bd$/,'#24508f'],[/thüringen/,'#8a6bb8'],[/volt/,'#502379'],[/parteilos/,'#9aa1a8']];
+const pcol = p => { const s = String(p||'').toLowerCase().trim(); for (const [re,c] of PC) if (re.test(s)) return c; return '#b8bdc3'; };
+const ORDER = ['linke','bsw','spd','grün','ssw','thüringen','fdp','fw','cdu','union','csu','bd','afd','bbb','sonst','unabh'];
+const ordIdx = k => { const s = k.toLowerCase(); const i = ORDER.findIndex(o => s.includes(o)); return i < 0 ? 99 : i; };
+const normParty = p => { const s = String(p||'–'); if (/grün/i.test(s)) return 'Grüne'; if (/^(fw|freie w|fwg)/i.test(s)) return 'Freie Wähler'; if (/linke/i.test(s)) return 'Die Linke'; if (/parteilos/i.test(s)) return 'parteilos'; return s; };
+
+/* ---------- Kennzahlen ---------- */
+const M = [
+ {g:'Bevölkerung', id:'pop', gem:1, label:'Einwohner', f:i0, log:true, src:'Destatis, 31.12.2024'},
+ {g:'Bevölkerung', id:'dens', gem:1, label:'Einwohner je km²', f:i0, log:true, src:'Destatis, 31.12.2024'},
+ {g:'Bevölkerung', id:'area', gem:1, label:'Fläche', unit:' km²', f:i0, src:'Destatis'},
+ {g:'Bevölkerung', id:'popDev', label:'Bevölkerungsentwicklung je 10.000 Einw.', f:sg1, div:true, src:`Regionalatlas, ${Y2.popDev}`},
+ {g:'Bevölkerung', id:'migSaldo', label:'Wanderungssaldo je 10.000 Einw.', f:sg1, div:true, src:`Regionalatlas, ${Y2.migSaldo}`},
+ {g:'Bevölkerung', id:'medAge', label:'Medianalter', unit:' J.', f:d1, src:`Eurostat, ${Y.age}`},
+ {g:'Bevölkerung', id:'avgAge', gem:1, label:'Durchschnittsalter', unit:' J.', f:d1, src:`Regionalatlas, ${Y2.avgAge}`},
+ {g:'Bevölkerung', id:'a65', gem:1, label:'Anteil 65 Jahre und älter', unit:' %', f:d1, src:`Regionalatlas, ${Y2.a65}`},
+ {g:'Bevölkerung', id:'a0_17', gem:1, label:'Anteil unter 18 Jahre', unit:' %', f:d1, src:`Regionalatlas, ${Y2.a0_17}`},
+ {g:'Bevölkerung', id:'ausl', label:'Ausländeranteil', unit:' %', f:d1, src:`Regionalatlas, ${Y2.ausl}`},
+ {g:'Bevölkerung', id:'fem', gem:1, label:'Frauenanteil', unit:' %', f:d1, src:'Destatis, 31.12.2024'},
+ {g:'Wirtschaft und Arbeit', id:'gdpHab', label:'BIP je Einwohner', unit:' €', f:i0, log:true, src:`Eurostat; Kreise ${Y.gdpK}, Länder ${Y.gdp}`},
+ {g:'Wirtschaft und Arbeit', id:'income', label:'Verfügbares Einkommen je Einw.', unit:' €', f:i0, src:`Regionalatlas, ${Y2.income}`},
+ {g:'Wirtschaft und Arbeit', id:'alq', label:'Arbeitslosenquote', unit:' %', f:d1, src:`Regionalatlas (Bundesagentur für Arbeit), ${Y2.alq}`},
+ {g:'Wirtschaft und Arbeit', id:'sProd', label:'Erwerbstätige im Produzierenden Gewerbe', unit:' %', f:d1, src:`Regionalatlas, ${Y2.sProd}`},
+ {g:'Wirtschaft und Arbeit', id:'poverty', label:'Armutsgefährdungsquote', unit:' %', f:d1, only:'L', src:`Regionalatlas, ${Y2.poverty}`},
+ {g:'Wirtschaft und Arbeit', id:'life', label:'Lebenserwartung', unit:' J.', f:d1, only:'L', src:`Eurostat, ${Y.life}`},
+ {g:'Infrastruktur', id:'pkw', label:'Pkw je 1.000 Einwohner', f:i0, src:`Regionalatlas, 1.1.${Y2.pkw}`},
+ {g:'Infrastruktur', id:'beds', label:'Krankenhausbetten je 1.000 Einw.', f:d1, src:`Regionalatlas, ${Y2.beds}`},
+ {g:'Politik', id:'btwWin', label:'Bundestagswahl 2025: stärkste Partei', cat:true, src:'Regionalatlas, Zweitstimmen 2025'},
+ {g:'Politik', id:'btwTurnout', label:'Bundestagswahl 2025: Wahlbeteiligung', unit:' %', f:d1, src:'Regionalatlas, 2025'},
+ {g:'Politik', id:'party', label:'Partei der Verwaltungsspitze', cat:true, src:'Wikipedia, Stand 12/2026'},
+];
+const MI = Object.fromEntries(M.map(m => [m.id, m]));
+const fmtM = (m, v) => bad(v) ? '–' : m.f(v) + (m.unit || '');
+const PAL = ['#fff1b8','#ffd34d','#fbaa2f','#f07a24','#d9471f','#a81d1d','#6b0f1a'];
+const DIV = ['#2b5c8a','#6f9cc8','#b9d0e6','#e4e4e4','#f4c0a6','#dd7a52','#a8331d'];
+const partyOf = o => o.leaderParty !== undefined ? o.leaderParty : o.party;
+function value(o, m) { if (m.id === 'party') return normParty(partyOf(o)); if (m.id === 'btwWin') return o.btwWin || '–'; return o[m.id]; }
+
+/* ---------- Projektion ---------- */
+const K0 = Math.cos(51.2 * Math.PI/180), SC = 110;
+const px = ([lon,lat]) => [((lon - 5.8) * K0 * SC), ((55.12 - lat) * SC)];
+function build(feats) {
+ return feats.map(f => {
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, d='';
+  for (const poly of f.p) for (const ring of poly) d += 'M' + ring.map(c => { const [x,y] = px(c); if (x<x0)x0=x; if (x>x1)x1=x; if (y<y0)y0=y; if (y>y1)y1=y; return x.toFixed(1)+','+y.toFixed(1); }).join('L') + 'Z';
+  return {id:f.id, d, bb:[x0,y0,x1,y1]};
+ });
+}
+const KF = build(G.k), LF = build(G.l);
+let FULL = [1e9,1e9,-1e9,-1e9];
+for (const f of LF) { FULL = [Math.min(FULL[0],f.bb[0]),Math.min(FULL[1],f.bb[1]),Math.max(FULL[2],f.bb[2]),Math.max(FULL[3],f.bb[3])]; f.land = landByNuts[f.id]; }
+for (const f of KF) f.k = kreisByNuts[f.id];
+const svg = $('#svg'), gK = $('#gK'), gL = $('#gL'), gH = $('#gH'), gG = $('#gG');
+/* Gemeinden: je Landkreis eine Datei, geladen beim Hineinzoomen */
+const GEM = {}; let gPath = {};
+const FREE = 'Gemeindefreies Gebiet';
+const hasGem = k => k && k.nGem > 1;
+const GRP = {};
+function loadGem(kid) {
+ if (GEM[kid]?.list || GEM[kid]?.fail) return Promise.resolve(GEM[kid]);
+ const gid = kid.slice(0,3);
+ GRP[gid] = GRP[gid] || fetch('data/gem/' + gid + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(all => {
+  for (const [k, list] of Object.entries(all)) {
+   const feats = build(list.filter(g => g.p).map(g => ({id:g.id, p:g.p})));
+   const byId = {}; list.forEach(g => { delete g.p; g.kreis = k; byId[g.id] = g; });
+   GEM[k] = {list, real:list.filter(g => g.t !== FREE), byId, feats};
+  }
+ });
+ return GRP[gid].then(() => GEM[kid] || (GEM[kid] = {fail:true}));
+}
+const gemById = id => GEM[String(id).slice(0,5)]?.byId?.[id];
+gK.innerHTML = KF.map(f => `<path d="${f.d}" data-k="${esc(f.k?.id)}"/>`).join('');
+gL.innerHTML = LF.map(f => `<path d="${f.d}" data-l="${esc(f.land?.id)}"/>`).join('');
+$('#gB').innerHTML = LF.map(f => `<path d="${f.d}"/>`).join('');
+const kPath = {}, lPath = {};
+gK.querySelectorAll('path').forEach(p => kPath[p.dataset.k] = p);
+gL.querySelectorAll('path').forEach(p => lPath[p.dataset.l] = p);
+
+let vb, anim;
+const pad = (b, f) => { const w=b[2]-b[0], h=b[3]-b[1]; return [b[0]-w*f, b[1]-h*f, w*(1+2*f), h*(1+2*f)]; };
+const setVB = v => { svg.setAttribute('viewBox', v.map(x => x.toFixed(2)).join(' ')); vb = v; };
+function zoomTo(target) {
+ cancelAnimationFrame(anim);
+ if (matchMedia('(prefers-reduced-motion: reduce)').matches || !vb) return setVB(target);
+ const from = vb.slice(), t0 = performance.now();
+ const step = t => { const k = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - k, 3); setVB(from.map((v,i) => v + (target[i]-v)*e)); if (k < 1) anim = requestAnimationFrame(step); };
+ anim = requestAnimationFrame(step);
+}
+setVB(pad(FULL, .03));
+
+/* ---------- Zustand ---------- */
+const st = {land:null, kreis:null, gem:null, level:'laender', metric:'dens', tab:'ueberblick'};
+try { const s = JSON.parse(localStorage.getItem('dz-prefs')||'{}'); if (s.metric && MI[s.metric]) st.metric = s.metric; if (s.level) st.level = s.level; } catch(e) {}
+const save = () => { try { localStorage.setItem('dz-prefs', JSON.stringify({metric:st.metric, level:st.level})); } catch(e) {} };
+const groups = [...new Set(M.map(m => m.g))];
+$('#metric').innerHTML = groups.map(g => `<optgroup label="${esc(g)}">${M.filter(m => m.g === g).map(m => `<option value="${m.id}">${esc(m.label)}${m.only ? ' (nur Länder)' : ''}</option>`).join('')}</optgroup>`).join('');
+
+function breaks(vals, n) { const s = vals.filter(v => !bad(v)).sort((a,b)=>a-b); const out=[]; for (let i=1;i<n;i++) out.push(s[Math.floor(i*s.length/n)]); return out; }
+function divBreaks(vals) { const a = vals.filter(v => !bad(v)).map(Math.abs).sort((x,y)=>x-y); const q = a[Math.floor(a.length*.95)] || 1; const s = q/3; return [-2.5*s,-1.5*s,-.5*s,.5*s,1.5*s,2.5*s].map(v => +v.toPrecision(2)); }
+function colorFor(v, br, pal) { if (bad(v)) return 'var(--line)'; let i=0; while (i<br.length && v>=br[i]) i++; return pal[Math.round(i*(pal.length-1)/br.length)]; }
+
+function paint() {
+ let m = MI[st.metric];
+ const kreisMode = st.level === 'kreise' || !!st.land;
+ if (kreisMode && m.only === 'L') { st.metric = 'dens'; m = MI.dens; }
+ $('#metric').value = st.metric;
+ [...$('#metric').options].forEach(o => { o.disabled = kreisMode && MI[o.value].only === 'L'; });
+ document.querySelectorAll('#lvl button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === (kreisMode ? 'kreise' : 'laender'))));
+ const set = kreisMode ? KL : LL;
+ let leg = '', fill;
+ if (m.cat) {
+  const cnt = {}; set.forEach(o => { const p = value(o,m); cnt[p] = (cnt[p]||0)+1; });
+  leg = Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([p,c]) => `<span class="sw"><i style="background:${pcol(p)}"></i>${esc(p)} (${c})</span>`).join('');
+  fill = o => pcol(value(o,m));
+ } else {
+  const pal = m.div ? DIV : PAL;
+  const br = m.div ? divBreaks(set.map(o => o[m.id])) : breaks(set.map(o => o[m.id]), PAL.length);
+  leg = `<div class="ramp">${pal.map((c,i) => `<div><i style="background:${c}"></i>${i===0?'':esc(m.f(br[i-1]))}</div>`).join('')}</div>`;
+  fill = o => colorFor(o[m.id], br, pal);
+ }
+ let legM = m, srcTxt = 'Quelle: ' + m.src + (kreisMode ? ' · Farbskala über alle 400 Kreise' : ' · Farbskala über die 16 Länder') + (m.div ? ' · Blau = Rückgang, Rot = Zuwachs' : '');
+ const GG = st.kreis && GEM[st.kreis]?.list ? GEM[st.kreis] : null;
+ if (gG.dataset.k !== (GG ? st.kreis : '')) {
+  gG.innerHTML = GG ? GG.feats.map(f => `<path d="${f.d}" data-g="${f.id}" class="${GG.byId[f.id].t === FREE ? 'free' : ''}"/>`).join('') : '';
+  gG.dataset.k = GG ? st.kreis : ''; gPath = {}; gG.querySelectorAll('path').forEach(p => gPath[p.dataset.g] = p);
+ }
+ if (GG) {
+  const gm = m.gem ? m : MI.dens; legM = gm;
+  const br = breaks(GG.real.map(g => g[gm.id]), PAL.length);
+  for (const g of GG.list) { const p = gPath[g.id]; if (p) p.style.fill = g.t === FREE ? 'var(--soft)' : colorFor(g[gm.id], br, PAL); }
+  leg = `<div class="ramp">${PAL.map((c,i) => `<div><i style="background:${c}"></i>${i===0?'':esc(gm.f(br[i-1]))}</div>`).join('')}</div>` + (GG.list.length > GG.real.length ? '<span class="sw"><i style="background:var(--soft);outline:1px solid var(--line)"></i>gemeindefrei</span>' : '');
+  srcTxt = `Farbskala über die ${GG.real.length} Gemeinden von ${kName(KR[st.kreis])}` + (m.gem ? '' : ` · „${m.label}“ gibt es nicht je Gemeinde, daher Einwohner je km²`) + ' · Quelle: Destatis, Regionalatlas · Klick auf eine Gemeinde öffnet ihren Steckbrief';
+ }
+ $('#legend').innerHTML = `<b class="cond" style="color:var(--ink);font-size:15px">${esc(legM.label)}${GG ? ' · Gemeinden' : ''}</b>` + leg;
+ $('#msrc').textContent = srcTxt;
+ for (const k of KL) { const p = kPath[k.id]; if (!p) continue; p.style.fill = kreisMode && !(GG && k.id === st.kreis) ? fill(k) : 'transparent'; p.classList.toggle('dim', !!(st.land && k.land !== st.land) || !!(GG && k.id !== st.kreis)); }
+ for (const l of LL) lPath[l.id].style.fill = kreisMode ? 'transparent' : fill(l);
+ gL.classList.toggle('inactive', kreisMode);
+ gK.style.pointerEvents = kreisMode ? 'auto' : 'none';
+ gH.innerHTML = st.gem && gPath[st.gem] ? `<path d="${kPath[st.kreis].getAttribute('d')}" style="stroke-width:2;stroke:var(--lline)"/><path d="${gPath[st.gem].getAttribute('d')}"/>` : st.kreis && kPath[st.kreis] ? `<path d="${kPath[st.kreis].getAttribute('d')}"/>` : (st.land ? `<path d="${lPath[st.land].getAttribute('d')}" style="stroke-width:2.4"/>` : '');
+}
+
+/* ---------- Navigation ---------- */
+function go(land, kreis, gem, push=true) {
+ st.gem = gem || null; if (st.gem) kreis = st.gem.slice(0,5);
+ st.land = land || null; st.kreis = kreis || null;
+ if (st.kreis) st.land = KR[st.kreis].land;
+ const k = st.kreis && KR[st.kreis], kf = hasGem(k) && KF.find(f => f.k?.id === st.kreis);
+ const lf = st.land && LF.find(f => f.land.id === st.land);
+ zoomTo(kf ? pad(kf.bb, .08) : lf ? pad(lf.bb, .06) : pad(FULL, .03));
+ $('#zo').style.display = st.land ? 'block' : 'none';
+ if (!TABS().some(t => t[0] === st.tab)) st.tab = 'ueberblick';
+ const h = st.gem ? 'g-' + st.gem : st.kreis ? 'k-' + st.kreis : st.land ? 'l-' + st.land : '';
+ if (push && location.hash.slice(1) !== h) { if (h) location.hash = h; else history.replaceState(null, '', location.pathname + location.search); }
+ paint(); crumbs(); panel();
+ if (hasGem(k) && !GEM[k.id]?.list && !GEM[k.id]?.fail) loadGem(k.id).then(() => { if (st.kreis === k.id) { paint(); crumbs(); panel(); } });
+}
+function fromHash() { const m = location.hash.slice(1).match(/^([lkg])-(\d+)$/); if (m && m[1]==='g' && KR[m[2].slice(0,5)]) go(null, null, m[2], false); else if (m && m[1]==='k' && KR[m[2]]) go(null, m[2], null, false); else if (m && m[1]==='l' && LA[m[2]]) go(m[2], null, null, false); else go(null, null, null, false); }
+addEventListener('hashchange', fromHash);
+function crumbs() {
+ const c = [`<button data-go="">Deutschland</button>`];
+ if (st.land) c.push('<span>›</span>', `<button data-go="l-${st.land}">${esc(LA[st.land].name)}</button>`);
+ if (st.kreis) c.push('<span>›</span>', st.gem ? `<button data-go="k-${st.kreis}">${esc(kName(KR[st.kreis]))}</button>` : `<span style="color:var(--ink)">${esc(kName(KR[st.kreis]))}</span>`);
+ if (st.gem) c.push('<span>›</span>', `<span style="color:var(--ink)">${esc(gemById(st.gem)?.n || '…')}</span>`);
+ $('#crumb').innerHTML = c.join('');
+}
+$('#crumb').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.go; !g ? go() : g[0] === 'k' ? go(null, g.slice(2)) : go(g.slice(2)); });
+$('#zo').addEventListener('click', () => go());
+$('#lvl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.level = b.dataset.l; save(); if (st.level === 'laender' && st.land) go(); else paint(); });
+$('#metric').addEventListener('change', e => { st.metric = e.target.value; paint(); save(); });
+
+/* ---------- Karte: Tooltip mit Top-5 ---------- */
+const tip = $('#tip'), mapEl = $('#map');
+const img = (key, alt, cls='') => key ? `<img src="wappen/${esc(key)}.png" alt="${esc(alt)}" class="${cls}" onerror="this.remove()">` : '';
+function tipFor(t) {
+ const m = MI[st.metric];
+ if (t.dataset.g) {
+  const g = gemById(t.dataset.g); if (!g) return '';
+  if (g.t === FREE) return `<div class="tt"><div><b>${esc(g.n)}</b><small>Gemeindefreies Gebiet · ${esc(d1(g.area))} km²</small></div></div>`;
+  const gm = m.gem ? m : MI.dens, sh = ['pop','area','dens','avgAge','a65'];
+  const rows = [['Einwohner', i0(g.pop)], ['Fläche', d1(g.area) + ' km²'], ['Einwohner je km²', i0(g.dens)], ['Durchschnittsalter', fmtM(MI.avgAge, g.avgAge)], ['Anteil 65 Jahre und älter', fmtM(MI.a65, g.a65)]];
+  const cur = sh.includes(gm.id) ? '' : `<tr class="cur"><td>${esc(gm.label)}</td><td>${esc(fmtM(gm, g[gm.id]))}</td></tr>`;
+  return `<div class="tt"><div><b>${esc(g.n)}</b><small>${esc(g.t)}${g.vb ? ' · ' + esc(g.vb) : ''}</small></div></div><table>${cur}${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+ }
+ const o = t.dataset.k ? KR[t.dataset.k] : LA[t.dataset.l];
+ const isK = !!t.dataset.k;
+ const rows = [['Einwohner', i0(o.pop)], ['Einwohner je km²', i0(o.dens)], ['BIP je Einwohner', fmtM(MI.gdpHab, o.gdpHab)], ['Arbeitslosenquote', fmtM(MI.alq, o.alq)],
+  isK ? [o.leaderTitle || 'Verwaltungsspitze', `${o.leader || '–'}${o.leaderParty && o.leaderParty !== '–' ? ' (' + normParty(o.leaderParty) + ')' : ''}`] : [o.headTitle, `${o.head} (${o.party})`]];
+ const shown = ['pop','dens','gdpHab','alq', isK ? 'party' : ''];
+ const cur = shown.includes(m.id) ? '' : `<tr class="cur"><td>${esc(m.label)}</td><td>${esc(m.cat ? value(o,m) : fmtM(m, o[m.id]))}</td></tr>`;
+ return `<div class="tt">${img(o.coa,'')}<div><b>${esc(isK ? kName(o) : o.name)}</b><small>${isK ? esc(o.typ + ' · ' + LA[o.land].name) : 'Hauptstadt ' + esc(o.cap)}</small></div></div>
+ <table>${cur}${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+}
+let lastTip = null;
+svg.addEventListener('pointermove', e => {
+ const t = e.target.closest('path[data-k],path[data-l],path[data-g]');
+ if (!t || e.pointerType === 'touch') { tip.style.display = 'none'; lastTip = null; return; }
+ if (t !== lastTip) { tip.innerHTML = tipFor(t); lastTip = t; }
+ tip.style.display = 'block';
+ const r = mapEl.getBoundingClientRect(); let x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
+ if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 16;
+ if (y + tip.offsetHeight > r.height - 8) y = Math.max(8, e.clientY - r.top - tip.offsetHeight - 16);
+ tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
+});
+svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; lastTip = null; });
+svg.addEventListener('click', e => {
+ const t = e.target.closest('path[data-k],path[data-l],path[data-g]'); if (!t) return;
+ tip.style.display = 'none'; lastTip = null;
+ if (t.dataset.g) { if (gemById(t.dataset.g)?.t !== FREE) go(null, null, t.dataset.g); }
+ else if (t.dataset.l) go(t.dataset.l);
+ else { const k = KR[t.dataset.k]; if (st.land === k.land || st.level === 'kreise') go(null, k.id); else go(k.land); }
+});
+
+/* ---------- Suche ---------- */
+const IDX = [...LL.map(l => ({t:'l', id:l.id, n:l.name, s:'Land'})), ...KL.filter(k => !['11000','02000'].includes(k.id)).map(k => ({t:'k', id:k.id, n:kName(k), s:k.typ + ' · ' + LA[k.land].abbr, x:(k.kfz||'') + ' ' + (k.seat||'') + ' ' + k.name}))];
+const fold = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss');
+let gemIdx = null;
+function loadIdx() { if (gemIdx) return; gemIdx = []; fetch('data/gemidx.json').then(r => r.json()).then(a => { gemIdx = a.filter(x => x[0].slice(5) !== '000').map(x => ({t:'g', id:x[0], n:x[1], pop:x[2], s:(x[3] === 'S' ? 'Stadt' : 'Gemeinde') + ' · ' + kName(KR[x[0].slice(0,5)]), f:fold(x[1])})); $('#q').dispatchEvent(new Event('input')); }).catch(() => {}); }
+$('#q').addEventListener('focus', loadIdx);
+let hits = [], hi = 0;
+function renderHits() { $('#sr').innerHTML = hits.map((h,i) => `<button role="option" class="${i===hi?'on':''}" data-i="${i}"><b>${esc(h.n)}</b><small>${esc(h.s)}</small></button>`).join(''); $('#sr').style.display = hits.length ? 'block' : 'none'; }
+$('#q').addEventListener('input', e => {
+ const q = fold(e.target.value.trim()); hi = 0;
+ if (q.length < 2) { hits = []; return renderHits(); }
+ loadIdx();
+ const top = IDX.map(h => { const n = fold(h.n), x = fold(h.x||''); const sc = n.startsWith(q) ? 0 : n.includes(q) ? 1 : x.split(/[ ,]+/).some(w => w === q) ? 1.5 : x.includes(q) ? 2 : 9; return [sc,h]; }).filter(a => a[0] < 9);
+ const gs = gemIdx.map(h => [h.f === q ? 0.1 : h.f.startsWith(q) ? 0.6 : h.f.includes(q) ? 1.6 : 9, h]).filter(a => a[0] < 9);
+ hits = top.concat(gs).sort((a,b) => a[0]-b[0] || (b[1].pop||0)-(a[1].pop||0) || a[1].n.localeCompare(b[1].n,'de')).slice(0,14).map(a => a[1]);
+ renderHits();
+});
+function pick(h) { if (!h) return; $('#q').value = ''; hits = []; renderHits(); h.t === 'l' ? go(h.id) : h.t === 'g' ? go(null, null, h.id) : go(null, h.id); }
+$('#q').addEventListener('keydown', e => {
+ if (e.key === 'ArrowDown') { hi = Math.min(hi+1, hits.length-1); renderHits(); e.preventDefault(); }
+ else if (e.key === 'ArrowUp') { hi = Math.max(hi-1, 0); renderHits(); e.preventDefault(); }
+ else if (e.key === 'Enter') pick(hits[hi]);
+ else if (e.key === 'Escape') { hits = []; renderHits(); }
+});
+$('#sr').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(hits[+b.dataset.i]); });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) { hits = []; renderHits(); } });
+
+/* ---------- Bausteine ---------- */
+const kpi = (l, v, s='') => `<div class="kpi"><span>${esc(l)}</span><b>${esc(v)}</b>${s ? ` <small>${esc(s)}</small>` : ''}</div>`;
+const facts = rows => `<dl class="facts">${rows.filter(r => r[1] != null && r[1] !== '' && r[1] !== '–').map(([a,b,raw]) => `<dt>${esc(a)}</dt><dd>${raw ? b : esc(b)}</dd>`).join('')}</dl>`;
+const chip = p => `<span class="chip"><i style="background:${pcol(p)}"></i>${esc(p || '–')}</span>`;
+const wp = t => `https://de.wikipedia.org/wiki/${encodeURIComponent(String(t).replace(/ /g,'_'))}`;
+const person = (role, name, party, extra='') => `<div class="person"><span>${esc(role)}</span><b>${esc(name)}</b>${party ? chip(party) : ''}${extra ? `<small class="muted">${esc(extra)}</small>` : ''}</div>`;
+const webLink = w => w ? `<a href="https://${esc(w.replace(/^https?:\/\//,''))}">${esc(w)}</a>` : '';
+
+function hemicycle(seats) {
+ const list = seats.slice().sort((a,b) => ordIdx(a.k) - ordIdx(b.k));
+ const n = list.reduce((s,x) => s + x.v, 0); if (!n) return '';
+ const rows = Math.max(3, Math.round(Math.sqrt(n / 5)));
+ const radii = Array.from({length:rows}, (_,i) => .42 + .58 * i / (rows-1));
+ const tot = radii.reduce((a,b)=>a+b,0); const per = radii.map(r => Math.round(n * r / tot)); per[rows-1] += n - per.reduce((a,b)=>a+b,0);
+ const pts = [];
+ radii.forEach((r,i) => { const k = per[i]; for (let j=0;j<k;j++) { const a = Math.PI * (1 - (k===1 ? .5 : j/(k-1))); pts.push({a, x: r*Math.cos(a), y: -r*Math.sin(a)}); } });
+ pts.sort((p,q) => q.a - p.a);
+ const cols = []; list.forEach(x => { for (let i=0;i<x.v;i++) cols.push(x.k); });
+ const rad = Math.min(.034, .58/rows*.42 + .004);
+ return `<svg class="hemi" viewBox="-1.06 -1.06 2.12 1.12" role="img" aria-label="Sitzverteilung, ${n} Sitze">${pts.map((p,i) => `<circle cx="${p.x.toFixed(3)}" cy="${p.y.toFixed(3)}" r="${rad.toFixed(3)}" fill="${pcol(cols[i])}"/>`).join('')}<text x="0" y="-.08" text-anchor="middle" font-size=".2" font-family="Barlow Semi Condensed" font-weight="600" fill="currentColor">${n}</text><text x="0" y="0" text-anchor="middle" font-size=".08" fill="currentColor" opacity=".7">Sitze</text></svg>
+ <div class="seats">${list.map(x => `<span class="sw"><i style="background:${pcol(x.k)}"></i>${esc(x.n)} <b>${x.v}</b>${x.g==='gov'?' ·&nbsp;Reg.':''}</span>`).join('')}</div>`;
+}
+
+let tblN = 0;
+function table(cols, rows, onPick, hl, sortKey, desc=true) {
+ const id = 't' + (++tblN);
+ const draw = () => {
+  const c = cols.find(c => c.k === sortKey) || cols[0];
+  const sorted = rows.slice().sort((a,b) => { const x = c.v(a), y = c.v(b); const r = typeof x === 'string' ? String(x).localeCompare(String(y),'de') : (x ?? -1e15) - (y ?? -1e15); return desc ? -r : r; });
+  return `<table class="sortable mob"><thead><tr>${cols.map(c => `<th class="${c.n?'n':''}" data-k="${c.k}" ${c.k===sortKey?`aria-sort="${desc?'descending':'ascending'}"`:''}>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${sorted.map(r => `<tr data-id="${esc(r.id)}" class="${r.id===hl?'hl':''}">${cols.map(c => `<td class="${c.n?'n':''}" data-l="${esc(c.l)}">${c.h ? c.h(r) : esc(c.f ? c.f(c.v(r)) : c.v(r))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ };
+ after.push(() => { const el = document.getElementById(id); if (!el) return;
+  el.addEventListener('click', e => { const th = e.target.closest('th'); if (th) { if (sortKey === th.dataset.k) desc = !desc; else { sortKey = th.dataset.k; desc = !(cols.find(c=>c.k===sortKey).s); } el.innerHTML = draw(); return; } const tr = e.target.closest('tr[data-id]'); if (tr) onPick(tr.dataset.id); });
+ });
+ return `<div class="scroll" id="${id}">${draw()}</div>`;
+}
+
+/* Balkenliste: rows = [{label, v, color, sub, id, me}] */
+function barList(rows, f, opts={}) {
+ const mx = opts.max ?? Math.max(...rows.map(r => Math.abs(r.v ?? 0)), 1e-9);
+ return `<div class="bars">${rows.map(r => `<div class="r${r.id?' click':''}${r.me?' me':''}" ${r.id?`data-goid="${esc(r.id)}"`:''}><span>${r.labelHtml || esc(r.label)}</span><div class="t"><i style="width:${(Math.abs(r.v ?? 0)/mx*100).toFixed(1)}%;${r.color?`background:${r.color}`:''}"></i></div><b class="v">${esc(f(r.v))}${r.sub ? `<small class="${r.subCls||''}">${esc(r.sub)}</small>` : ''}</b></div>`).join('')}</div>`;
+}
+const stacked = (parts, total=100) => `<div class="stack" role="img" aria-label="${esc(parts.map(p => p.l + ' ' + d1(p.v) + ' %').join(', '))}">${parts.map(p => `<i style="flex:${Math.max(p.v,0)} 0 0;background:${p.c}" title="${esc(p.l)}: ${esc(d1(p.v))} %"></i>`).join('')}</div>`;
+
+/* Wahlbalken mit Veränderung */
+function electionBars(res, prevLabel) {
+ const rows = res.filter(r => !bad(r[1])).map(r => { const d = (r[2] == null || bad(r[2])) ? null : r[1] - r[2]; return {labelHtml: chip(r[0]), v: r[1], color: pcol(r[0]), sub: d == null ? '' : (r[2] === 0 && r[0] === 'BSW' ? 'neu' : sg1(d)), subCls: d == null ? '' : d > 0 ? 'up' : d < 0 ? 'down' : ''}; });
+ return barList(rows, v => d1(v) + ' %') + (prevLabel ? `<p class="src">Veränderung in Prozentpunkten gegenüber ${esc(prevLabel)}.</p>` : '');
+}
+
+/* ---------- Diagramme (SVG, echte Pixelgröße) ---------- */
+let after = [], charts = [];
+function fig(draw, h=240) { const id = 'c' + (charts.length + 1) + '_' + Date.now() % 1e5; charts.push({id, draw}); return `<div class="fig" id="${id}" style="height:${h}px"></div>`; }
+function niceTicks(lo, hi, n=4) { const span = hi - lo || Math.abs(hi) || 1; const step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))); const step = [1,2,2.5,5,10].map(s => s*mag).find(s => s >= step0); const t=[]; for (let v = Math.floor(lo/step)*step; v <= hi + 1e-9; v += step) t.push(+v.toFixed(10)); return t; }
+/* series: [{name, pts:[[x,y]], color, dash?}] ; opts: {fmt, zero, brk} */
+function lineChart(series, opts={}) {
+ return fig(el => {
+  const W = el.clientWidth, H = el.clientHeight, narrow = W < 420;
+  const all = series.flatMap(s => s.pts); if (!all.length) { el.innerHTML = '<p class="muted">Keine Daten.</p>'; return; }
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); if (opts.zero) y0 = Math.min(0, y0); const padY = (y1 - y0) * .08 || 1; y0 -= opts.zero ? 0 : padY; y1 += padY;
+  const ticks = niceTicks(y0, y1, narrow ? 3 : 4); y0 = Math.min(y0, ticks[0]); y1 = Math.max(y1, ticks[ticks.length-1]);
+  const lab = series.length > 1 && !narrow ? 110 : 16, L = narrow ? 44 : 62, T = 10, B = 24, R = lab;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const X = x => L + (x - x0) / (x1 - x0 || 1) * (W - L - R), Yp = y => T + (1 - (y - y0) / (y1 - y0 || 1)) * (H - T - B);
+  const f = opts.fmt || i0;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Zeitreihe')}">`;
+  s += ticks.map(t => `<line x1="${L}" x2="${W-R}" y1="${Yp(t)}" y2="${Yp(t)}" stroke="var(--grid)"/><text x="${L-6}" y="${Yp(t)+4}" text-anchor="end">${esc(opts.tick ? opts.tick(t) : f(t))}</text>`).join('');
+  const yrs = [...new Set(xs)].sort((a,b)=>a-b), every = Math.ceil(yrs.length / (narrow ? 4 : 8));
+  s += yrs.filter((y,i) => i % every === 0 || i === yrs.length-1).map(y => `<text x="${X(y)}" y="${H-6}" text-anchor="middle">${y}</text>`).join('');
+  if (opts.brk) s += `<line x1="${X(opts.brk-.5)}" x2="${X(opts.brk-.5)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${X(opts.brk-.5)+4}" y="${T+10}" text-anchor="start">Zensus 2022</text>`;
+  series.forEach(se => {
+   const seg = (pts, dash) => pts.length > 1 ? `<path d="M${pts.map(p => X(p[0]).toFixed(1)+','+Yp(p[1]).toFixed(1)).join('L')}" fill="none" stroke="${se.color}" stroke-width="${se.thin?1.5:2.2}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>` : '';
+   if (opts.brk) { s += seg(se.pts.filter(p => p[0] < opts.brk), false) + seg(se.pts.filter(p => p[0] >= opts.brk), false); }
+   else s += seg(se.pts, se.dash);
+   const last = se.pts[se.pts.length-1];
+   if (last) { s += `<circle cx="${X(last[0])}" cy="${Yp(last[1])}" r="4" fill="${se.color}" stroke="var(--card)" stroke-width="2"/>`; if (lab > 16) se._ly = Yp(last[1]); }
+  });
+  if (lab > 16) { const ls = series.filter(se => se._ly != null).sort((a,b) => a._ly - b._ly); let prev = -1e9; ls.forEach(se => { const y = Math.max(se._ly + 4, prev + 15); prev = y; s += `<text x="${W-R+8}" y="${y}" style="fill:var(--ink);font-weight:600">${esc(se.name.length > 15 ? se.name.slice(0,14)+'…' : se.name)}</text>`; }); }
+  s += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/><rect x="${L}" y="${T}" width="${Math.max(0,W-L-R)}" height="${Math.max(0,H-T-B)}" fill="transparent"/></svg><div class="ct"></div>`;
+  el.innerHTML = s;
+  const sv = el.querySelector('svg'), ct = el.querySelector('.ct'), xh = el.querySelector('.xh');
+  sv.addEventListener('pointermove', e => {
+   const r = sv.getBoundingClientRect(), mx = e.clientX - r.left;
+   const yr = yrs.reduce((b,y) => Math.abs(X(y)-mx) < Math.abs(X(b)-mx) ? y : b, yrs[0]);
+   xh.setAttribute('x1', X(yr)); xh.setAttribute('x2', X(yr)); xh.setAttribute('visibility','visible');
+   ct.innerHTML = `<b>${yr}</b>` + series.map(se => { const p = se.pts.find(p => p[0] === yr); return p ? `<br><span class="sw"><i style="background:${se.color}"></i>${esc(se.name)}: <b>${esc(f(p[1]))}</b></span>` : ''; }).join('');
+   ct.style.display = 'block'; const cx = X(yr) + 12; ct.style.left = (cx + ct.offsetWidth > W ? X(yr) - ct.offsetWidth - 12 : cx) + 'px'; ct.style.top = '4px';
+  });
+  sv.addEventListener('pointerleave', () => { ct.style.display = 'none'; xh.setAttribute('visibility','hidden'); });
+ }, opts.h || 240);
+}
+function pyramid(p, title) {
+ if (!p) return '<p class="muted">Keine Daten.</p>';
+ const AG = ['0–4','5–9','10–14','15–19','20–24','25–29','30–34','35–39','40–44','45–49','50–54','55–59','60–64','65–69','70–74','75–79','80–84','85+'];
+ const tot = p.reduce((s,r) => s + (r[0]||0) + (r[1]||0), 0); const mx = Math.max(...p.flat().map(v => (v||0)/tot*100));
+ const rows = p.map((r,i) => [AG[i], (r[0]||0)/tot*100, (r[1]||0)/tot*100]).reverse();
+ return `<div class="pyr" role="img" aria-label="${esc(title)}"><div class="m hd">Männer</div><div></div><div class="f hd">Frauen</div>${rows.map(([a,m,w]) => `<div class="m" title="Männer ${a}: ${d1(m)} %"><i style="width:${(m/mx*100).toFixed(1)}%"></i></div><div class="a">${a}</div><div class="f" title="Frauen ${a}: ${d1(w)} %"><i style="width:${(w/mx*100).toFixed(1)}%"></i></div>`).join('')}</div><p class="src">Anteil an der Gesamtbevölkerung je Altersgruppe in % · Eurostat, 1.1.${esc(D.stand.years2.pyr)}</p>`;
+}
+const ageParts = o => [{l:'unter 18', v:o.a0_17, c:'var(--s1)'},{l:'18–24', v:o.a18_24, c:'var(--s3)'},{l:'25–44', v:o.a25_44, c:'var(--s4)'},{l:'45–64', v:o.a45_64, c:'var(--s2)'},{l:'65+', v:o.a65, c:'var(--s5)'}];
+const secParts = o => [{l:'Land-/Forstwirtschaft', v:o.sAgr, c:'var(--s3)'},{l:'Produzierendes Gewerbe', v:o.sProd, c:'var(--s1)'},{l:'Handel, Verkehr, Gastgewerbe, IT', v:o.sTrade, c:'var(--s4)'},{l:'Finanzen, Unternehmensdienste', v:o.sFin, c:'var(--s2)'},{l:'Öffentliche und sonstige Dienste', v:o.sPub, c:'var(--s5)'}];
+function stackBlock(rowsDef, partsFn, unitNote) {
+ const first = partsFn(rowsDef[0][1]);
+ if (first.every(p => bad(p.v))) return '<p class="muted">Keine Daten.</p>';
+ return rowsDef.map(([lab, o]) => `<div class="stackrow"><span>${esc(lab)}</span>${stacked(partsFn(o))}</div>`).join('') +
+  `<div class="lg">${first.map(p => `<span class="sw"><i style="background:${p.c}"></i>${esc(p.l)}: <b>${esc(d1(p.v))} %</b></span>`).join('')}</div>${unitNote ? `<p class="src">${esc(unitNote)}</p>` : ''}`;
+}
+
+/* ---------- Vergleichskarten ---------- */
+const CMP = ['pop','dens','popDev','medAge','a65','gdpHab','income','alq','pkw','beds'];
+function cmpCard(m, me, peers, peerLabel, ref, refLabel, allLabel) {
+ const v = me[m.id]; if (bad(v)) return '';
+ const vals = peers.filter(o => !bad(o[m.id])).sort((a,b) => a[m.id] - b[m.id]);
+ const below = vals.filter(o => o[m.id] < v).length, pct = vals.length > 1 ? below / (vals.length - 1) * 100 : 50;
+ const rank = vals.length - vals.findIndex(o => o[m.id] >= v);
+ const med = median(vals.map(o => o[m.id])), lo = vals[0], hi = vals[vals.length-1];
+ const nm = o => o.short || o.name || o.n;
+ const rows = [{label: nm(me), v, color:'var(--acc)', me:true}];
+ if (ref && !bad(ref[m.id])) rows.push({label: refLabel, v: ref[m.id], color:'var(--mute)'});
+ rows.push({label: 'Median ' + allLabel, v: med, color:'light-dark(#b9bec5,#555c66)'});
+ const neg = rows.some(r => r.v < 0);
+ const say = pct >= 50 ? `Höher als ${Math.round(pct)} % der ${allLabel}` : `Niedriger als ${Math.round(100-pct)} % der ${allLabel}`;
+ return `<div class="cc"><h4>${esc(m.label)}</h4><div class="big">${esc(fmtM(m, v))}</div><p class="say">${esc(say)} · Platz ${rank} von ${vals.length}</p>
+  ${neg ? '' : barList(rows, x => fmtM(m, x))}
+  <div class="pct" aria-hidden="true"><i style="left:${pct.toFixed(1)}%"></i></div>
+  <div class="ends"><span>niedrigster: ${esc(nm(lo))}<br>${esc(fmtM(m, lo[m.id]))}</span><span>höchster: ${esc(nm(hi))}<br>${esc(fmtM(m, hi[m.id]))}</span></div></div>`;
+}
+
+/* ---------- Panel ---------- */
+const TABS = () => st.gem ? [['ueberblick','Überblick'],['vergleich','Vergleich']] : [['ueberblick','Überblick'],['bevoelkerung','Bevölkerung'],['wirtschaft','Wirtschaft'],['politik','Politik'],['geschichte','Geschichte'],['geografie', st.kreis && hasGem(KR[st.kreis]) ? 'Gemeinden' : 'Geografie'],['vergleich','Vergleich']];
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.tab = b.dataset.t; panel(); });
+$('#tabs').addEventListener('keydown', e => { if (!['ArrowRight','ArrowLeft'].includes(e.key)) return; const t = TABS(); let i = t.findIndex(x => x[0] === st.tab) + (e.key === 'ArrowRight' ? 1 : -1); i = (i + t.length) % t.length; st.tab = t[i][0]; panel(); $('#tabs [aria-selected=true]')?.focus(); });
+$('#pb').addEventListener('click', e => {
+ const g = e.target.closest('[data-goid]'); if (g) { const id = g.dataset.goid; id.length === 2 ? go(id) : id.length === 8 ? go(null, null, id) : go(null, id); return; }
+ const tl = e.target.closest('[data-totab]'); if (tl) { st.tab = tl.dataset.totab; go(tl.dataset.land || st.land); }
+});
+const ros = [];
+function panel() {
+ $('#tabs').innerHTML = TABS().map(([id,l]) => `<button role="tab" data-t="${id}" aria-selected="${id===st.tab}" tabindex="${id===st.tab?0:-1}">${l}</button>`).join('');
+ const o = st.gem ? gemById(st.gem) : st.kreis ? KR[st.kreis] : st.land ? LA[st.land] : null;
+ const V = st.gem ? GEMEINDE : st.kreis ? KREIS : st.land ? LAND : DE;
+ after = []; charts = []; ros.splice(0).forEach(r => r.disconnect());
+ if (st.gem && !o) { $('#ph').innerHTML = `<div><h2>Lade Gemeinde …</h2><p>${GEM[st.gem.slice(0,5)]?.fail ? 'Die Gemeindedaten konnten nicht geladen werden.' : 'Gemeindedaten werden geladen.'}</p></div>`; $('#pb').innerHTML = ''; return; }
+ $('#ph').innerHTML = V.head(o);
+ $('#pb').innerHTML = V[st.tab](o);
+ for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
+ after.forEach(f => f());
+}
+const popSeries = (list) => lineChart(list.map(([name, o, color]) => ({name, pts: o.popTS, color})), {fmt: i0, brk: 2023, label: 'Einwohnerentwicklung', tick: v => v >= 1e6 ? d1(v/1e6) + ' Mio.' : v >= 1e4 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1}) + ' Tsd.' : i0(v)});
+const popNote = '<p class="src">Eurostat, Stand jeweils 1. Januar. Bis 2022 Fortschreibung auf Basis Zensus 2011, ab 2023 auf Basis Zensus 2022 – der Sprung an der gestrichelten Linie ist ein Methodenwechsel, keine echte Veränderung.</p>';
+
+/* ===== Deutschland ===== */
+const DE = {
+ head: () => `${img(D.de.flag,'Flagge Deutschlands','flag')}${img(D.de.coa,'Bundeswappen')}<div><h2>Bundesrepublik Deutschland</h2><p>${esc(D.de.info['Staats- und Regierungsform'])} · Hauptstadt Berlin</p></div>`,
+ ueberblick: () => { const d = D.de, I = d.info; const s = KL.filter(k => /Stadt/.test(k.typ)).length; return `
+  <div class="kpis">${kpi('Einwohner', I['Einwohnerzahl'].split(' (')[0], '30.06.2026')}${kpi('Fläche', i0(d.area)+' km²')}${kpi('Einwohner je km²', i0(d.pop/d.area), '2024')}${kpi('BIP', d1(d.gdp/1e6)+' Bio. €', Y.gdp)}${kpi('BIP je Einwohner', i0(d.gdpHab)+' €', Y.gdp)}${kpi('Medianalter', d1(d.medAge)+' J.', Y.age)}${kpi('Arbeitslosenquote', d1(d.unemp)+' %', 'ILO '+Y.une)}${kpi('Lebenserwartung', d1(d.life)+' J.', Y.life)}</div>
+  <h3>Steckbrief</h3>${facts([['Hauptstadt',I['Hauptstadt']],['Verfassung',I['Verfassung']],['Amtssprache',I['Amtssprache']],['Währung',I['Währung']],['Nationalhymne',I['Nationalhymne']],['Nationalfeiertag',I['Nationalfeiertag']],['HDI',I['Index der menschlichen Entwicklung (HDI)']],['Zeitzone',I['Zeitzone']],['Kfz-Kennzeichen',I['Kfz-Kennzeichen']],['ISO 3166',I['ISO 3166']],['Internet-TLD',I['Internet-TLD']],['Telefonvorwahl',I['Telefonvorwahl']],['Gliederung', `16 Länder, ${KL.length} Kreise (${KL.length - s} Landkreise, ${s} kreisfreie Städte), ${i0(d.nGem)} Gemeinden`]])}
+  <h3>Über Deutschland</h3><p class="lead">${esc(d.intro)}</p><p class="links"><a href="${wp('Deutschland')}">Wikipedia: Deutschland</a></p>`; },
+ bevoelkerung: () => { const d = D.de, last = d.popTS[d.popTS.length-1];
+  return `<div class="kpis">${kpi('Einwohner', i0(last?.[1]), '1.1.' + last?.[0])}${kpi('Medianalter', d1(d.medAge)+' J.', Y.age)}${kpi('Lebenserwartung', d1(d.life)+' J.', Y.life)}${kpi('Bevölkerungsentwicklung', d.info['Bevölkerungsentwicklung'].replace(/[▲▼]\s*/,'').replace(' pro Jahr',''))}</div>
+  <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([['Deutschland', d, 'var(--acc)']])}${popNote}
+  <h3>Altersaufbau</h3>${pyramid(d.pyr, 'Alterspyramide Deutschland')}
+  <h3>Länder: Bevölkerungsentwicklung ${Y2.popDev} <small>je 10.000 Einwohner</small></h3>${barList(LL.slice().sort((a,b)=>b.popDev-a.popDev).map(l => ({label:l.name, v:l.popDev, id:l.id, color: l.popDev < 0 ? '#2b5c8a' : 'var(--acc)'})), sg1)}
+  <h3>Länder: Anteil 65 Jahre und älter <small>${Y2.a65}</small></h3>${barList(LL.slice().sort((a,b)=>b.a65-a.a65).map(l => ({label:l.name, v:l.a65, id:l.id})), v => d1(v) + ' %')}`; },
+ wirtschaft: () => { const d = D.de; const rank = (f, fm, label, year) => `<h3>${label} <small>${year}</small></h3>${barList(LL.slice().sort((a,b)=>b[f]-a[f]).map(l => ({label:l.name, v:l[f], id:l.id})), fm)}`;
+  return `<div class="kpis">${kpi('BIP', d1(d.gdp/1e6)+' Bio. €', Y.gdp)}${kpi('BIP je Einwohner', i0(d.gdpHab)+' €', Y.gdp)}${kpi('Arbeitslosenquote', d1(d.unemp)+' %', 'ILO '+Y.une)}${kpi('Erwerbstätige', d1(LL.reduce((s,l)=>s+(l.et||0),0)/1000)+' Mio.', Y2.et)}</div>
+  <h3>BIP je Einwohner seit 2000</h3>${lineChart([{name:'Deutschland', pts:d.gdpTS, color:'var(--acc)'}], {fmt: v => i0(v) + ' €', label:'BIP je Einwohner'})}<p class="src">Eurostat, nominal in Euro.</p>
+  ${rank('gdpHab', v => i0(v) + ' €', 'Länder: BIP je Einwohner', Y.gdp)}
+  ${rank('income', v => i0(v) + ' €', 'Länder: verfügbares Einkommen je Einwohner', Y2.income)}
+  ${rank('alq', v => d1(v) + ' %', 'Länder: Arbeitslosenquote', Y2.alq)}
+  ${rank('poverty', v => d1(v) + ' %', 'Länder: Armutsgefährdungsquote', Y2.poverty)}`; },
+ politik: () => { const d = D.de, I = d.info; const br = LL.slice().sort((a,b) => b.bundesrat - a.bundesrat || a.name.localeCompare(b.name,'de'));
+  return `${person('Staatsoberhaupt', I['Staatsoberhaupt'].replace('Bundespräsident ',''), '', 'Bundespräsident')}${person('Regierungschef', 'Friedrich Merz', 'CDU', 'Bundeskanzler seit 6. Mai 2025')}${person('Regierung', I['Regierung'].replace(/^Bundesregierung /,'Kabinett '), '')}
+  <h3>Deutscher Bundestag</h3>${hemicycle(d.bundestag)}
+  <h3>Bundestagswahl 2025 <small>Zweitstimmen${d.btw.turnout ? ', Wahlbeteiligung ' + d1(d.btw.turnout) + ' %' : ''}</small></h3>${electionBars(d.btw.res, 'der Bundestagswahl 2021')}
+  <h3>Stärkste Partei je Land <small>Bundestagswahl 2025</small></h3>${barList(LL.slice().sort((a,b)=>b.btw[0][1]-a.btw[0][1]).map(l => ({labelHtml: esc(l.name), v:l.btw[0][1], color:pcol(l.btw[0][0]), id:l.id, sub:l.btw[0][0]})), v => d1(v) + ' %')}
+  <h3>Bundeskabinett</h3><div class="scroll"><table class="mob"><thead><tr><th>Ressort</th><th>Name</th><th>Partei</th></tr></thead><tbody>${d.cabinet.map(c => `<tr><td data-l="Ressort">${esc(c[0])}</td><td data-l="Name"><b>${esc(c[1])}</b></td><td data-l="Partei">${chip(c[2])}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Bundesrat · ${br.reduce((s,l)=>s+l.bundesrat,0)} Stimmen</h3>${barList(br.map(l => ({label:l.name, v:l.bundesrat, id:l.id})), i0, {max:6})}
+  <h3>Regierungschefs der Länder</h3>${table([{k:'name',l:'Land',v:r=>r.name,s:1},{k:'head',l:'Regierungschef',v:r=>r.head,h:r=>`<b>${esc(r.head)}</b>`,s:1},{k:'party',l:'Partei',v:r=>r.party,h:r=>chip(r.party),s:1},{k:'coalition',l:'Koalition',v:r=>r.coalition,s:1}], LL, id => go(id), null, 'name', false)}`; },
+ geschichte: () => `<p class="muted">${esc(D.de.info['Errichtung'])}</p><ol class="tl">${D.de.timeline.map(t => `<li><b>${esc(t[0])}</b><em>${esc(t[1])}</em><br>${esc(t[2])}</li>`).join('')}</ol><p class="links"><a href="${wp('Geschichte Deutschlands')}">Wikipedia: Geschichte Deutschlands</a></p>`,
+ geografie: () => { const d = D.de, mx = Math.max(...d.borders.map(b=>b[1]));
+  return `<h3>Neun Nachbarstaaten <small>${i0(d.borderTotal)} km Grenze</small></h3>${barList(d.borders.slice().sort((a,b)=>b[1]-a[1]).map(b => ({label:b[0], v:b[1]})), v => i0(v) + ' km', {max:mx})}
+  <h3>Extrempunkte und Naturraum</h3>${facts(d.geo)}
+  <h3>Höchste Erhebung je Land</h3>${barList(LL.filter(l => l.peak).sort((a,b)=>parseFloat(b.peak[1].replace(',','.'))-parseFloat(a.peak[1].replace(',','.'))).map(l => ({labelHtml: esc(l.name), v: parseFloat(l.peak[1].replace(',','.')), id:l.id, sub: l.peak[0]})), v => i0(v) + ' m')}
+  <h3>${d.nationalparks.length} Nationalparks</h3><div class="scroll"><table class="mob"><thead><tr><th>Nationalpark</th><th>Länder</th><th class="n">Gründung</th><th class="n">Fläche (ha)</th></tr></thead><tbody>${d.nationalparks.map(n => `<tr><td data-l="Nationalpark">${esc(n[0])}</td><td data-l="Länder">${esc(n[3].map(id => LA[id].abbr).join(', '))}</td><td class="n" data-l="Gründung">${esc(n[1])}</td><td class="n" data-l="Fläche">${esc(n[2])}</td></tr>`).join('')}</tbody></table></div>
+  <h3>${d.welterbe.length} UNESCO-Welterbestätten</h3><div class="scroll"><table class="mob"><thead><tr><th>Stätte</th><th>Ort</th><th class="n">Seit</th><th>Art</th></tr></thead><tbody>${d.welterbe.map(w => `<tr><td data-l="Stätte">${esc(w.n)}</td><td data-l="Ort">${w.k ? `<a href="#k-${esc(w.k)}">${esc(kName(KR[w.k]))}</a>` : w.l.length ? esc(w.l.map(id => LA[id].abbr).join(', ')) : '<span class="muted">mehrere Orte</span>'}</td><td class="n" data-l="Seit">${esc(w.y)}</td><td data-l="Art">${esc(w.t)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Größte Städte</h3>${barList(d.topGem.map(g => ({label:g[0], v:g[1], id:g[3]})), i0)}
+  <p class="src">Quellen: Wikipedia (Geographie Deutschlands, Nationalparks in Deutschland, Welterbe in Deutschland, höchste Berge der Länder); Destatis Gemeindeverzeichnis 31.12.2024.</p>`; },
+ vergleich: () => `<p class="muted">Klick auf eine Spalte sortiert, Klick auf eine Zeile öffnet das Land.</p>${table([
+  {k:'name',l:'Land',v:r=>r.name,h:r=>`<b>${esc(r.name)}</b>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},
+  {k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'income',l:'Einkommen €',v:r=>r.income,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1},{k:'life',l:'Lebenserw.',v:r=>r.life,f:d1,n:1},{k:'pkw',l:'Pkw/1.000',v:r=>r.pkw,f:i0,n:1}],
+  LL, id => go(id), null, 'pop')}`,
+};
+
+/* ===== Land ===== */
+const LAND = {
+ head: l => `${img(l.flag,'Flagge '+l.name,'flag')}${img(l.coa,'Wappen '+l.name)}<div><h2>${esc(l.name)}</h2><p>Land · Hauptstadt ${esc(l.cap)} · ${esc(l.abbr)}</p></div>`,
+ ueberblick: l => { const lk = l.kreise.filter(k => !/Stadt/.test(k.typ)).length;
+  return `<div class="kpis">${kpi('Einwohner', i0(l.pop), '2024')}${kpi('Fläche', i0(l.area)+' km²')}${kpi('Einwohner je km²', i0(l.dens))}${kpi('BIP je Einwohner', i0(l.gdpHab)+' €', Y.gdp)}${kpi('Arbeitslosenquote', d1(l.alq)+' %', Y2.alq)}${kpi('Medianalter', d1(l.medAge)+' J.', Y.age)}</div>
+  <h3>Steckbrief</h3>${facts([['Hauptstadt', `${l.cap} (${i0(l.capPop)} Einw.)`],['Größte Stadt',l.bigCity],['Bevölkerungsanteil', d1(l.pop/D.de.pop*100)+' % Deutschlands'],['Regierungschef', `${l.head} (${l.party})`],['Kreise', ['11','02'].includes(l.id) ? 'Stadtstaat' : `${l.kreise.length} (${lk} Landkreise, ${l.kreise.length-lk} kreisfreie Städte)`],['Gemeinden', i0(l.nGem)],['Sprachen',l.langs],['Landeshymne',l.hymn],['Wahlspruch',l.motto],['Schulden',l.debt],['ISO 3166-2','DE-'+l.abbr],['Website', webLink(l.web), true]])}
+  <h3>Über ${esc(l.name)}</h3><p class="lead">${esc(l.intro)}</p><p class="links"><a href="${wp(l.wp)}">Wikipedia: ${esc(l.wp)}</a></p>`; },
+ bevoelkerung: l => { const last = l.popTS[l.popTS.length-1];
+  return `<div class="kpis">${kpi('Einwohner', i0(l.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(l.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(l.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(l.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(l.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(l.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(l.avgAge)+' J.', Y2.avgAge)}${kpi('Frauenanteil', d1(l.fem)+' %', '2024')}</div>
+  <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[l.name, l, 'var(--acc)']])}${popNote}
+  <h3>Altersaufbau</h3>${pyramid(l.pyr, 'Alterspyramide ' + l.name)}
+  <h3>Altersgruppen <small>${Y2.a65}</small></h3>${stackBlock([[l.name, l]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %.')}
+  <h3>Kreise: Bevölkerungsentwicklung ${Y2.popDev} <small>je 10.000 Einwohner</small></h3>${l.kreise.length > 1 ? barList(l.kreise.slice().sort((a,b)=>b.popDev-a.popDev).map(k => ({label:kName(k), v:k.popDev, id:k.id, color: k.popDev < 0 ? '#2b5c8a' : 'var(--acc)'})), sg1) : '<p class="muted">Stadtstaat ohne Kreise.</p>'}`; },
+ wirtschaft: l => `<div class="kpis">${kpi('BIP', d1(l.gdp/1000)+' Mrd. €', Y.gdp)}${kpi('BIP je Einwohner', i0(l.gdpHab)+' €', Y.gdp)}${kpi('Verfügb. Einkommen je Einw.', i0(l.income)+' €', Y2.income)}${kpi('Erwerbstätige', i0(l.et*1000), Y2.et)}${kpi('Arbeitslosenquote', d1(l.alq)+' %', Y2.alq)}${kpi('Langzeitarbeitslose', d1(l.ltu)+' %', 'der Arbeitslosen')}${kpi('Armutsgefährdung', d1(l.poverty)+' %', Y2.poverty)}${kpi('Pkw je 1.000 Einw.', i0(l.pkw), Y2.pkw)}${kpi('Krankenhausbetten je 1.000', d1(l.beds), Y2.beds)}</div>
+  <h3>BIP je Einwohner seit 2000</h3>${lineChart([{name:l.name, pts:l.gdpTS, color:'var(--acc)'},{name:'Deutschland', pts:D.de.gdpTS, color:'var(--mute)', thin:true}], {fmt: v => i0(v) + ' €', label:'BIP je Einwohner'})}<p class="src">Eurostat, nominal in Euro.</p>
+  <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %.')}
+  <h3>Kreise: BIP je Einwohner <small>${Y.gdpK}</small></h3>${l.kreise.length > 1 ? barList(l.kreise.slice().sort((a,b)=>b.gdpHab-a.gdpHab).map(k => ({label:kName(k), v:k.gdpHab, id:k.id})), v => i0(v) + ' €') : '<p class="muted">Stadtstaat ohne Kreise.</p>'}`,
+ politik: l => `${person(l.headTitle, l.head, l.party, l.since ? 'im Amt seit ' + l.since : '')}${person('Landesregierung', l.cabinet, '')}${person('Koalition', l.coalition, '')}${l.parlPres ? person('Parlamentspräsidium', l.parlPres, '') : ''}
+  <h3>${esc(l.landtag)}</h3>${hemicycle(l.seats)}
+  ${facts([['Letzte Wahl',l.lastElection],['Nächste Wahl',l.nextElection],['Stimmen im Bundesrat',l.bundesrat]])}
+  ${l.id==='11' ? '<p class="note">Nach der Wahl vom 20. September 2026 ist der Senat geschäftsführend im Amt.</p>' : ''}${l.id==='15' ? '<p class="note">Die Landesregierung wird von der AfD allein gestellt (39 von 83 Sitzen, Minderheitsregierung laut Quelle).</p>' : ''}
+  ${l.ltw?.res?.length ? `<h3>${esc(l.ltw.title)} <small>${l.ltw.turnout ? 'Wahlbeteiligung ' + d1(l.ltw.turnout) + ' %' : ''}</small></h3>${electionBars(l.ltw.res, l.ltw.prev ? 'der Wahl ' + l.ltw.prev : '')}` : ''}
+  <h3>Bundestagswahl 2025 in ${esc(l.name)} <small>Wahlbeteiligung ${d1(l.btwTurnout)} %</small></h3>${electionBars(l.btw.map(r => [r[0], r[1], null]))}<p class="src">Regionalatlas; BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>`,
+ geschichte: l => `${facts([['Gründung',l.founded],['Verfassung vom',l.verfassung],['Teil der Bundesrepublik seit',l.beitritt]])}<h3>Geschichte</h3><p class="lead">${esc(l.hist || 'Keine Zusammenfassung verfügbar.')}</p><p class="links"><a href="${wp(l.wp)}#Geschichte">Weiterlesen auf Wikipedia</a></p>`,
+ geografie: l => `${facts([['Fläche', i0(l.area) + ' km²'],['Höchste Erhebung', l.peak ? `${l.peak[0]}, ${l.peak[1]} m (${l.peak[2]})` : ''],['Gemeinden', i0(l.nGem)],['Gesetzliche Feiertage', l.nFeiertage ? l.nFeiertage + ' im Großteil des Landes' : '']])}
+  <h3>Größte Städte und Gemeinden</h3>${barList(l.topGem.map(g => ({label:g[0], v:g[1], id:g[3]})), i0)}
+  <h3>Nationalparks</h3>${l.nps?.length ? `<ul>${l.nps.map(n => `<li><b>${esc(n[0])}</b> <span class="muted">· gegründet ${esc(n[1])} · ${esc(n[2])} ha</span></li>`).join('')}</ul>` : '<p class="muted">Kein Nationalpark.</p>'}
+  <h3>UNESCO-Welterbe</h3>${l.welterbe?.length ? `<ul>${l.welterbe.map(w => `<li><b>${esc(w[0])}</b> <span class="muted">· seit ${esc(w[1])} · ${esc(w[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Keine Welterbestätte zugeordnet.</p>'}
+  <h3>Gesetzliche Feiertage</h3>${l.feiertage?.length ? `<div class="cols2 small">${l.feiertage.map(f => `<div>${esc(f)}</div>`).join('')}</div>` : ''}
+  <p class="src">Quellen: Wikipedia (Feiertag (Deutschland), Nationalparks, Welterbe, höchste Berge der Länder); Destatis Gemeindeverzeichnis 31.12.2024.</p>`,
+ vergleich: l => { const de = {dens: D.de.pop/D.de.area, medAge: D.de.medAge, gdpHab: D.de.gdpHab};
+  return `<p class="muted">So steht ${esc(l.name)} im Vergleich zu allen 16 Ländern. Der rote Strich zeigt die Position zwischen dem niedrigsten und dem höchsten Land.</p>
+  <div class="cmp">${CMP.map(id => cmpCard(MI[id], l, LL, 'Länder', de, 'Deutschland', 'Länder')).join('')}</div>
+  <h3>Kreise in ${esc(l.name)}</h3>${table([
+  {k:'name',l:'Kreis',v:r=>kName(r),h:r=>`<b>${esc(kName(r))}</b><br><small class="muted">${esc(r.typ)}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},
+  {k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1},{k:'lead',l:'Spitze',v:r=>r.leader,h:r=>`${esc(r.leader)}<br>${chip(normParty(r.leaderParty))}`,s:1}],
+  l.kreise, id => go(null, id), null, 'pop')}`; },
+};
+
+/* ===== Kreis ===== */
+const KREIS = {
+ head: k => `${img(k.coa,'Wappen '+kName(k))}<div><h2>${esc(kName(k))}</h2><p>${esc(k.typ)} in ${esc(LA[k.land].name)}${k.kfz ? ' · ' + esc(k.kfz) : ''}</p></div>`,
+ ueberblick: k => `<div class="kpis">${kpi('Einwohner', i0(k.pop), '2024')}${kpi('Fläche', d1(k.area)+' km²')}${kpi('Einwohner je km²', i0(k.dens))}${kpi('BIP je Einwohner', i0(k.gdpHab)+' €', Y.gdpK)}${kpi('Arbeitslosenquote', d1(k.alq)+' %', Y2.alq)}${kpi('Medianalter', d1(k.medAge)+' J.', Y.age)}</div>
+  ${k.note ? `<p class="note">${esc(k.note)}</p>` : ''}
+  <h3>Steckbrief</h3>${facts([['Amtlicher Name',k.name],['Art',k.typ],['Land',LA[k.land].name],['Verwaltungssitz',k.seat],['Regierungsbezirk',k.rb],['Kfz-Kennzeichen',k.kfz],[k.leaderTitle || 'Verwaltungsspitze', `${k.leader}${k.leaderParty && k.leaderParty !== '–' ? ' (' + k.leaderParty + ')' : ''}`],['Gemeinden', k.nGem > 1 ? `${i0(k.nGem)}, davon ${i0(k.nStadt)} Städte` : ''],['Gliederung',k.gliederung],['Höhe', k.hoehe ? k.hoehe + ' m ü. NHN' : ''],['Postleitzahlen',k.plz],['Vorwahl',k.vorwahl],['Regionalschlüssel',k.id],['Website', webLink(k.web), true]])}
+  <h3>Über ${esc(kName(k))}</h3><p class="lead">${esc(k.intro)}</p><p class="links"><a href="${wp(k.wp)}">Wikipedia: ${esc(k.wp)}</a></p>`,
+ bevoelkerung: k => { const l = LA[k.land], last = k.popTS[k.popTS.length-1];
+  return `<div class="kpis">${kpi('Einwohner', i0(k.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(k.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(k.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(k.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(k.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(k.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(k.avgAge)+' J.', Y2.avgAge)}${kpi('Altenquotient', d1(k.oldQ), '65+ je 100 im Alter 20–64')}</div>
+  <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[kName(k), k, 'var(--acc)']])}${popNote}
+  <h3>Altersaufbau</h3>${pyramid(k.pyr, 'Alterspyramide ' + kName(k))}
+  <h3>Altersgruppen im Vergleich <small>${Y2.a65}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
+ wirtschaft: k => { const l = LA[k.land];
+  return `<div class="kpis">${kpi('BIP', d1(k.gdp/1000)+' Mrd. €', Y.gdpK)}${kpi('BIP je Einwohner', i0(k.gdpHab)+' €', Y.gdpK)}${kpi('Verfügb. Einkommen je Einw.', i0(k.income)+' €', Y2.income)}${kpi('Erwerbstätige', i0(k.et*1000), Y2.et)}${kpi('Arbeitslosenquote', d1(k.alq)+' %', Y2.alq)}${kpi('Langzeitarbeitslose', d1(k.ltu)+' %', 'der Arbeitslosen')}${kpi('Pkw je 1.000 Einw.', i0(k.pkw), Y2.pkw)}${kpi('Krankenhausbetten je 1.000', d1(k.beds), Y2.beds)}</div>
+  <h3>BIP je Einwohner seit ${k.gdpTS[0]?.[0] ?? ''}</h3>${lineChart([{name:kName(k), pts:k.gdpTS, color:'var(--acc)'},{name:l.name, pts:l.gdpTS.filter(p => p[0] >= (k.gdpTS[0]?.[0] ?? 0)), color:'var(--mute)', thin:true}], {fmt: v => i0(v) + ' €', label:'BIP je Einwohner'})}<p class="src">Eurostat, nominal in Euro.</p>
+  <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
+ politik: k => { const l = LA[k.land]; return `${person(k.leaderTitle || 'Verwaltungsspitze', k.leader, normParty(k.leaderParty))}
+  <p class="muted small">Verwaltungsspitze laut Wikipedia-Infobox, Stand Dezember 2026.</p>
+  <h3>Bundestagswahl 2025 in ${esc(kName(k))} <small>Wahlbeteiligung ${d1(k.btwTurnout)} %</small></h3>${k.btw ? electionBars(k.btw.map(r => [r[0], r[1], null])) : '<p class="muted">Keine Daten.</p>'}<p class="src">Zweitstimmen, Regionalatlas. BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>
+  <h3>Landesebene: ${esc(l.name)}</h3>${person(l.headTitle, l.head, l.party)}${person('Koalition', l.coalition, '')}
+  <p><button class="btn" data-totab="politik" data-land="${l.id}">Landtag und Landtagswahl ansehen →</button></p>`; },
+ geschichte: k => `${facts([['Gegründet / heutige Form', k.founded ? (/^\d{4}-\d\d-\d\d$/.test(k.founded) ? new Date(k.founded+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}) : k.founded) : '']])}<h3>Geschichte</h3><p class="lead">${esc(k.hist || 'Keine Zusammenfassung verfügbar.')}</p><p class="links"><a href="${wp(k.wp)}#Geschichte">Weiterlesen auf Wikipedia</a></p>`,
+ geografie: k => `${facts([['Fläche', d1(k.area) + ' km²'],['Gemeinden', k.nGem > 1 ? `${i0(k.nGem)}, davon ${i0(k.nStadt)} Städte` : 'kreisfreie Stadt (eine Gemeinde)'],['Regierungsbezirk',k.rb],['Land',LA[k.land].name]])}
+  ${GEM[k.id]?.list ? `<h3>Alle ${GEM[k.id].real.length} Gemeinden</h3><p class="muted">Klick auf eine Spalte sortiert, Klick auf eine Zeile öffnet die Gemeinde. Auf der Karte ist ${esc(kName(k))} nach Gemeinden eingefärbt.</p>${table([
+   {k:'n',l:'Gemeinde',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b><br><small class="muted">${esc(r.t)}${r.vb ? ' · ' + esc(r.vb) : ''}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}],
+   GEM[k.id].real, id => go(null, null, id), null, 'pop')}<p class="src">Destatis Gemeindeverzeichnis 31.12.2024; Alter: Regionalatlas ${esc(Y2.avgAge)}.</p>` : hasGem(k) && !GEM[k.id]?.fail ? '<p class="muted">Gemeinden werden geladen …</p>' : k.topGem?.length > 1 ? `<h3>Größte Gemeinden</h3><div class="scroll"><table class="mob"><thead><tr><th>Gemeinde</th><th class="n">Einwohner</th><th class="n">Fläche km²</th><th class="n">Einw./km²</th></tr></thead><tbody>${k.topGem.map(g => `<tr><td data-l="Gemeinde"><b>${esc(g[0])}</b></td><td class="n" data-l="Einwohner">${i0(g[1])}</td><td class="n" data-l="Fläche">${d1(g[2])}</td><td class="n" data-l="Einw./km²">${i0(g[1]/g[2])}</td></tr>`).join('')}</tbody></table></div><p class="src">Destatis Gemeindeverzeichnis, 31.12.2024. Die ${k.topGem.length} einwohnerstärksten von ${i0(k.nGem)} Gemeinden.</p>` : ''}
+  <h3>UNESCO-Welterbe</h3>${k.welterbe?.length ? `<ul>${k.welterbe.map(w => `<li><b>${esc(w[0])}</b> <span class="muted">· seit ${esc(w[1])} · ${esc(w[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Keine Welterbestätte in diesem Kreis.</p>'}
+  <p><button class="btn" data-totab="geografie" data-land="${k.land}">Nationalparks, Berge und Feiertage in ${esc(LA[k.land].name)} →</button></p>`,
+ vergleich: k => { const l = LA[k.land];
+  return `<p class="muted">So steht ${esc(kName(k))} im Vergleich zu allen 400 Kreisen. Die Balken zeigen den Kreis, das Land ${esc(l.name)} und den mittleren Kreis Deutschlands (Median). Der rote Strich zeigt die Position zwischen dem niedrigsten und dem höchsten Kreis.</p>
+  <div class="cmp">${CMP.filter(id => id !== 'pop' || true).map(id => cmpCard(MI[id], k, KL, 'Kreise', ['pop','area'].includes(id) ? null : l, l.name, 'Kreise')).join('')}</div>
+  <h3>Kreise in ${esc(l.name)}</h3>${table([{k:'name',l:'Kreis',v:r=>kName(r),h:r=>`<b>${esc(kName(r))}</b>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1}], l.kreise, id => go(null,id), k.id, 'pop')}`; },
+};
+
+/* ===== Gemeinde ===== */
+const GEMEINDE = {
+ head: g => { const k = KR[g.kreis]; return `${img(k.coa,'Wappen '+kName(k))}<div><h2>${esc(g.n)}</h2><p>${esc(g.t)}${g.x && g.x !== g.t ? ' (' + esc(g.x) + ')' : ''} · ${esc(kName(k))} · ${esc(LA[k.land].name)}</p></div>`; },
+ ueberblick: g => { const k = KR[g.kreis], G = GEM[g.kreis], rank = G.real.slice().sort((a,b) => (b.pop||0)-(a.pop||0)).findIndex(x => x.id === g.id) + 1;
+  const q = encodeURIComponent(g.n + ' ' + kName(k));
+  return `<div class="kpis">${kpi('Einwohner', i0(g.pop), '31.12.2024')}${kpi('Fläche', d1(g.area)+' km²')}${kpi('Einwohner je km²', i0(g.dens))}${kpi('Durchschnittsalter', fmtM(MI.avgAge, g.avgAge), Y2.avgAge)}${kpi('Anteil 65+', fmtM(MI.a65, g.a65), Y2.a65)}${kpi('Frauenanteil', fmtM(MI.fem, g.fem), '2024')}</div>
+  <p class="small muted" style="margin-top:8px">Das Wappen oben ist das des Kreises. Gemeindewappen sind nicht enthalten (über 10.000 Bilder).</p>
+  <h3>Steckbrief</h3>${facts([['Amtlicher Name', g.n + (g.x ? ', ' + g.x : '')],['Art', g.t],['Gemeindeverband', g.vb || 'keiner (verbandsfrei)'],['Kreis', `<a href="#k-${esc(k.id)}">${esc(kName(k))}</a> (${esc(k.typ)})`, true],['Land', LA[k.land].name],['Rang im Kreis', `Nr. ${rank} von ${G.real.length} Gemeinden nach Einwohnern`],['Einwohner', `${i0(g.pop)} (${i0(g.m)} Männer, ${i0(g.f)} Frauen)`],['Postleitzahl', g.plz],['Grad der Verstädterung', g.urb],['Reisegebiet', g.reise],['Lage (Mittelpunkt)', g.lat ? `${g.lat.toLocaleString('de-DE',{maximumFractionDigits:3})}° N, ${g.lon.toLocaleString('de-DE',{maximumFractionDigits:3})}° O` : ''],['Regionalschlüssel', g.id]])}
+  <h3>Altersgruppen im Vergleich <small>${Y2.a65}</small></h3>${stackBlock([[g.n, g], [kName(k), k]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %. Die Werte in der Legende gelten für ' + g.n + '.')}
+  <p class="note">Für einzelne Gemeinden veröffentlichen die Statistischen Ämter nur Einwohner, Fläche und Altersstruktur. Wirtschaft, Arbeitsmarkt, Wahlen und Zeitreihen gibt es auf Kreisebene: <a href="#k-${esc(k.id)}">${esc(kName(k))}</a>.</p>
+  <p class="links"><a href="https://de.wikipedia.org/w/index.php?search=${q}">Auf Wikipedia suchen</a>${g.lat ? `<a href="https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=12/${g.lat}/${g.lon}">Auf OpenStreetMap ansehen</a>` : ''}</p>`; },
+ vergleich: g => { const k = KR[g.kreis], G = GEM[g.kreis];
+  return `<p class="muted">So steht ${esc(g.n)} im Vergleich zu den ${G.real.length} Gemeinden von ${esc(kName(k))}. Die Balken zeigen die Gemeinde, den Kreis insgesamt und die mittlere Gemeinde (Median). Der rote Strich zeigt die Position zwischen der niedrigsten und der höchsten Gemeinde.</p>
+  <div class="cmp">${['pop','area','dens','avgAge','a65','a0_17','fem'].map(id => cmpCard(MI[id], g, G.real, '', ['pop','area'].includes(id) ? null : k, kName(k), 'Gemeinden')).join('')}</div>
+  <h3>Alle Gemeinden in ${esc(kName(k))}</h3>${table([{k:'n',l:'Gemeinde',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}], G.real, id => go(null, null, id), g.id, 'pop')}`; },
+};
+
+fromHash();
+}
+</script>
+</body>
+</html>
