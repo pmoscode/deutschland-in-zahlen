@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # Deploys nicht mittendrin abbrechen
 
 jobs:
   test:
@@ -41,7 +41,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Seite zusammenstellen
@@ -54,4 +54,12 @@ jobs:
         with:
           path: _site
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      # Der Artefakt-Dienst meldet frisch hochgeladene Artefakte gelegentlich verspätet; einmal nachfassen
+      - name: Zweiter Versuch
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
