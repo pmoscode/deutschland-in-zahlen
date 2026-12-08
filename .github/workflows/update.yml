@@ -43,14 +43,12 @@ jobs:
       - name: Änderungen prüfen
         id: diff
         run: |
-          git add -A data wappen
-          if git diff --cached --quiet; then
+          if python3 -I tools/changed.py > changes.md; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Keine Datenänderungen." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            { echo '### Geänderte Dateien'; echo '```'; git diff --cached --stat | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+          cat changes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Branch und Pull Request
         if: steps.diff.outputs.changed == 'true'
@@ -61,9 +59,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B daten-update
+          git add -A data wappen
           git commit -q -m "Daten aktualisiert ($month)"
           git push -f origin daten-update
-          body="Automatische Aktualisierung aller Quellen (Destatis, Eurostat, Regionalatlas, Bundeswahlleiterin, Wikipedia, Wikidata). Smoke-Test bestanden. Bitte den Diff prüfen, bevor du mergst."
+          body="$(printf 'Automatische Aktualisierung aller Quellen (Destatis, Eurostat, Regionalatlas, Bundeswahlleiterin, Wikipedia, Wikidata). Smoke-Test bestanden. Bitte prüfen, bevor du mergst.\n\n'; cat changes.md)"
           if gh pr view daten-update --json state --jq .state 2>/dev/null | grep -q OPEN; then
             echo "Bestehender Pull Request wurde aktualisiert." >> "$GITHUB_STEP_SUMMARY"
           elif gh pr create --base main --head daten-update --title "Daten aktualisiert ($month)" --body "$body"; then

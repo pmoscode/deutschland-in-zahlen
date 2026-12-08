@@ -55,6 +55,7 @@ Was die Schritte tun:
 | `build2.py` | Regionalatlas, Zeitreihen, Alterspyramiden, Wahlen, Geografie |
 | `split.py` | lagert Kreisdetails nach `data/kd/` aus |
 | `build3.py` | Gemeindegrenzen und -kennzahlen |
+| `changed.py` | vergleicht die gebauten Daten inhaltlich mit dem letzten Commit (ohne Abrufdatum) |
 | `smoke.mjs` | klickt alle Länder, Stichproben-Kreise und -Gemeinden, alle Reiter und Kennzahlen durch |
 
 **Von Hand zu pflegen** (in `tools/fetch.py`): nach einer Landtagswahl das Lemma in `WAHLEN`, nach einem Regierungswechsel im Bund `EXTRA`. Die Kartengrenzen (`tools/geo/`, NUTS 2024) liegen im Repo; neu erzeugen mit `python3 fetch.py geo` (braucht Node).
