@@ -33,7 +33,7 @@ Jeder Push auf `main` veröffentlicht die Seite über GitHub Actions auf GitHub 
 Die Skripte in `tools/` legen Rohdaten in `tools/dl*/` ab (nicht im Repo). Benötigt wird Python 3 mit `openpyxl`.
 
 1. `build.py` – Grunddaten (Destatis, Eurostat, Wikipedia, Wikidata), Grenzen, Wappenliste
-2. `build2.py` – Regionalatlas, Zeitreihen, Alterspyramiden, Wahlen, Geografie
+2. `fetchts.py` und `build2.py` – Regionalatlas inkl. Zeitreihen, Alterspyramiden, Wahlen, Geografie
 3. `split.py` – lagert Texte, Zeitreihen und Wahldaten der Kreise nach `data/kd/` aus (werden beim Öffnen eines Kreises nachgeladen)
 4. `fetchgem.py` und `build3.py` – Gemeindegrenzen und -kennzahlen
 

@@ -646,8 +646,10 @@ function lineChart(series, opts={}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||'Zeitreihe')}">`;
   s += ticks.map(t => `<line x1="${L}" x2="${W-R}" y1="${Yp(t)}" y2="${Yp(t)}" stroke="var(--grid)"/><text x="${L-6}" y="${Yp(t)+4}" text-anchor="end">${esc(opts.tick ? opts.tick(t) : f(t))}</text>`).join('');
   const yrs = [...new Set(xs)].sort((a,b)=>a-b), every = Math.ceil(yrs.length / (narrow ? 4 : 8));
-  s += yrs.filter((y,i) => i % every === 0 || i === yrs.length-1).map(y => `<text x="${X(y)}" y="${H-6}" text-anchor="middle">${y}</text>`).join('');
-  if (opts.brk) s += `<line x1="${X(opts.brk-.5)}" x2="${X(opts.brk-.5)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${X(opts.brk-.5)+4}" y="${T+10}" text-anchor="start">Zensus 2022</text>`;
+  const shown = yrs.filter((y,i) => i % every === 0); const lastY = yrs[yrs.length-1];
+  if (shown[shown.length-1] !== lastY) { if (X(lastY) - X(shown[shown.length-1]) < 34) shown.pop(); shown.push(lastY); }
+  s += shown.map(y => `<text x="${X(y)}" y="${H-6}" text-anchor="middle">${y}</text>`).join('');
+  if (opts.brk) s += `<line x1="${X(opts.brk-.5)}" x2="${X(opts.brk-.5)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3"/><text x="${X(opts.brk-.5)+4}" y="${T+10}" text-anchor="start">${esc(opts.brkLabel || 'Zensus 2022')}</text>`;
   series.forEach(se => {
    const seg = (pts, dash) => pts.length > 1 ? `<path d="M${pts.map(p => X(p[0]).toFixed(1)+','+Yp(p[1]).toFixed(1)).join('L')}" fill="none" stroke="${se.color}" stroke-width="${se.thin?1.5:2.2}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>` : '';
    if (opts.brk) { s += seg(se.pts.filter(p => p[0] < opts.brk), false) + seg(se.pts.filter(p => p[0] >= opts.brk), false); }
@@ -740,6 +742,16 @@ function panel() {
  for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
  after.forEach(f => f());
 }
+/* Zeitreihen aus dem Regionalatlas: Hauptgebiet kräftig, Vergleichsgebiet dünn */
+function tsBlock(title, key, fmt, main, ref, note, brk) {
+ const a = main[1][key + 'TS'] || [];
+ if (a.length < 2) return '';
+ const series = [{name: main[0], pts: a, color: 'var(--acc)'}];
+ if (ref && (ref[1][key + 'TS'] || []).length) series.push({name: ref[0], pts: ref[1][key + 'TS'].filter(p => p[0] >= a[0][0]), color: 'var(--mute)', thin: true});
+ return `<h3>${esc(title)} <small>${a[0][0]}–${a[a.length-1][0]}</small></h3>${lineChart(series, {fmt, label: title, h: 200, ...(brk && a[0][0] < brk[0] ? {brk: brk[0], brkLabel: brk[1]} : {})})}<p class="src">Regionalatlas, Gebietsstand des jeweiligen Jahres${note ? '. ' + esc(note) : ''}.</p>`;
+}
+const TSA = (main, ref) => tsBlock('Durchschnittsalter', 'avgAge', v => d1(v) + ' J.', main, ref) + tsBlock('Anteil 65 Jahre und älter', 'a65', v => d1(v) + ' %', main, ref);
+const TSW = (main, ref) => tsBlock('Arbeitslosenquote', 'alq', v => d1(v) + ' %', main, ref, 'Bezogen auf alle zivilen Erwerbspersonen') + tsBlock('Verfügbares Einkommen je Einwohner', 'income', v => i0(v) + ' €', main, ref, 'Nominal') + tsBlock('Pkw je 1.000 Einwohner', 'pkw', i0, main, ref, 'Seit 2008 zählt das Kraftfahrt-Bundesamt vorübergehend stillgelegte Fahrzeuge nicht mehr mit; der Sprung an der gestrichelten Linie ist ein Methodenwechsel', [2008, 'Methodenwechsel']);
 const popSeries = (list) => lineChart(list.map(([name, o, color]) => ({name, pts: o.popTS, color})), {fmt: i0, brk: 2023, label: 'Einwohnerentwicklung', tick: v => v >= 1e6 ? d1(v/1e6) + ' Mio.' : v >= 1e4 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1}) + ' Tsd.' : i0(v)});
 const popNote = '<p class="src">Eurostat, Stand jeweils 1. Januar. Bis 2022 Fortschreibung auf Basis Zensus 2011, ab 2023 auf Basis Zensus 2022 – der Sprung an der gestrichelten Linie ist ein Methodenwechsel, keine echte Veränderung.</p>';
 
@@ -796,11 +808,13 @@ const LAND = {
  bevoelkerung: l => { const last = l.popTS[l.popTS.length-1];
   return `<div class="kpis">${kpi('Einwohner', i0(l.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(l.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(l.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(l.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(l.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(l.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(l.avgAge)+' J.', Y2.avgAge)}${kpi('Frauenanteil', d1(l.fem)+' %', '2024')}</div>
   <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[l.name, l, 'var(--acc)']])}${popNote}
+  ${TSA([l.name, l])}
   <h3>Altersaufbau</h3>${pyramid(l.pyr, 'Alterspyramide ' + l.name)}
   <h3>Altersgruppen <small>${Y2.a65}</small></h3>${stackBlock([[l.name, l]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %.')}
   <h3>Kreise: Bevölkerungsentwicklung ${Y2.popDev} <small>je 10.000 Einwohner</small></h3>${l.kreise.length > 1 ? barList(l.kreise.slice().sort((a,b)=>b.popDev-a.popDev).map(k => ({label:kName(k), v:k.popDev, id:k.id, color: k.popDev < 0 ? '#2b5c8a' : 'var(--acc)'})), sg1) : '<p class="muted">Stadtstaat ohne Kreise.</p>'}`; },
  wirtschaft: l => `<div class="kpis">${kpi('BIP', d1(l.gdp/1000)+' Mrd. €', Y.gdp)}${kpi('BIP je Einwohner', i0(l.gdpHab)+' €', Y.gdp)}${kpi('Verfügb. Einkommen je Einw.', i0(l.income)+' €', Y2.income)}${kpi('Erwerbstätige', i0(l.et*1000), Y2.et)}${kpi('Arbeitslosenquote', d1(l.alq)+' %', Y2.alq)}${kpi('Langzeitarbeitslose', d1(l.ltu)+' %', 'der Arbeitslosen')}${kpi('Armutsgefährdung', d1(l.poverty)+' %', Y2.poverty)}${kpi('Pkw je 1.000 Einw.', i0(l.pkw), Y2.pkw)}${kpi('Krankenhausbetten je 1.000', d1(l.beds), Y2.beds)}</div>
   <h3>BIP je Einwohner seit 2000</h3>${lineChart([{name:l.name, pts:l.gdpTS, color:'var(--acc)'},{name:'Deutschland', pts:D.de.gdpTS, color:'var(--mute)', thin:true}], {fmt: v => i0(v) + ' €', label:'BIP je Einwohner'})}<p class="src">Eurostat, nominal in Euro.</p>
+  ${TSW([l.name, l])}
   <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %.')}
   <h3>Kreise: BIP je Einwohner <small>${Y.gdpK}</small></h3>${l.kreise.length > 1 ? barList(l.kreise.slice().sort((a,b)=>b.gdpHab-a.gdpHab).map(k => ({label:kName(k), v:k.gdpHab, id:k.id})), v => i0(v) + ' €') : '<p class="muted">Stadtstaat ohne Kreise.</p>'}`,
  politik: l => `${person(l.headTitle, l.head, l.party, l.since ? 'im Amt seit ' + l.since : '')}${person('Landesregierung', l.cabinet, '')}${person('Koalition', l.coalition, '')}${l.parlPres ? person('Parlamentspräsidium', l.parlPres, '') : ''}
@@ -835,11 +849,13 @@ const KREIS = {
  bevoelkerung: k => { const l = LA[k.land], last = k.popTS[k.popTS.length-1];
   return `<div class="kpis">${kpi('Einwohner', i0(k.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(k.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(k.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(k.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(k.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(k.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(k.avgAge)+' J.', Y2.avgAge)}${kpi('Altenquotient', d1(k.oldQ), '65+ je 100 im Alter 20–64')}</div>
   <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[kName(k), k, 'var(--acc)']])}${popNote}
+  ${TSA([kName(k), k], [l.name, l])}
   <h3>Altersaufbau</h3>${pyramid(k.pyr, 'Alterspyramide ' + kName(k))}
   <h3>Altersgruppen im Vergleich <small>${Y2.a65}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
  wirtschaft: k => { const l = LA[k.land];
   return `<div class="kpis">${kpi('BIP', d1(k.gdp/1000)+' Mrd. €', Y.gdpK)}${kpi('BIP je Einwohner', i0(k.gdpHab)+' €', Y.gdpK)}${kpi('Verfügb. Einkommen je Einw.', i0(k.income)+' €', Y2.income)}${kpi('Erwerbstätige', i0(k.et*1000), Y2.et)}${kpi('Arbeitslosenquote', d1(k.alq)+' %', Y2.alq)}${kpi('Langzeitarbeitslose', d1(k.ltu)+' %', 'der Arbeitslosen')}${kpi('Pkw je 1.000 Einw.', i0(k.pkw), Y2.pkw)}${kpi('Krankenhausbetten je 1.000', d1(k.beds), Y2.beds)}</div>
   <h3>BIP je Einwohner seit ${k.gdpTS[0]?.[0] ?? ''}</h3>${lineChart([{name:kName(k), pts:k.gdpTS, color:'var(--acc)'},{name:l.name, pts:l.gdpTS.filter(p => p[0] >= (k.gdpTS[0]?.[0] ?? 0)), color:'var(--mute)', thin:true}], {fmt: v => i0(v) + ' €', label:'BIP je Einwohner'})}<p class="src">Eurostat, nominal in Euro.</p>
+  ${TSW([kName(k), k], [l.name, l])}
   <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
  politik: k => { const l = LA[k.land]; return `${person(k.leaderTitle || 'Verwaltungsspitze', k.leader, normParty(k.leaderParty))}
   <p class="muted small">Verwaltungsspitze laut Wikipedia-Infobox, Stand Dezember 2026.</p>
@@ -895,6 +911,7 @@ function cmpView() {
  return `<p class="muted">Gebiete hinzufügen oder entfernen: über den Knopf „＋ Vergleichen“ bei jedem Land und Kreis oder unten in der Leiste. Bis zu drei Gebiete; die Farben gelten auch für die Umrisse auf der Karte.</p>
   <div class="scroll"><table class="mob cmpt"><thead><tr><th>Kennzahl</th>${items.map(x => `<th class="n"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span></th>`).join('')}</tr></thead><tbody>${info}${rows}</tbody></table></div>
   <h3>BIP je Einwohner seit ${from}</h3>${lineChart(items.map(x => ({name:x.n, pts:(x.o.gdpTS || []).filter(p => p[0] >= from), color:x.c})), {fmt: v => i0(v) + ' €', label:'BIP je Einwohner im Vergleich'})}<p class="src">Eurostat, nominal in Euro.${anyK ? ' Für Kreise liegen Werte ab 2010 vor.' : ''}</p>
+  <h3>Arbeitslosenquote seit 2001</h3>${lineChart(items.map(x => ({name:x.n, pts:x.o.alqTS || [], color:x.c})), {fmt: v => d1(v) + ' %', label:'Arbeitslosenquote im Vergleich', h:220})}<p class="src">Regionalatlas, Gebietsstand des jeweiligen Jahres.</p>
   <h3>Altersgruppen <small>${Y2.a65}</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(ageParts(x.o))}</div>`).join('')}<div class="lg">${ageParts(items[0].o).map(p => `<span class="sw"><i style="background:${p.c}"></i>${esc(p.l)}</span>`).join('')}</div><p class="src">Regionalatlas, Anteile in %. Genaue Werte erscheinen beim Darüberfahren der Segmente; Anteil unter 18 und 65+ stehen auch in der Tabelle oben.</p>
   <h3>Bundestagswahl 2025 <small>Zweitstimmen</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(btwParts(x.o))}</div>`).join('')}<div class="lg">${PORD.map(p => `<span class="sw"><i style="background:${pcol(p)}"></i>${esc(p)}</span>`).join('')}</div>
   <div class="scroll"><table class="mob"><thead><tr><th>Partei</th>${items.map(x => `<th class="n">${esc(x.n)}</th>`).join('')}</tr></thead><tbody>${PORD.map(p => `<tr><td data-l="Partei">${chip(p)}</td>${items.map(x => cell(x, esc(d1((x.o.btw || []).find(b => b[0] === p)?.[1]) + ' %'))).join('')}</tr>`).join('')}</tbody></table></div>

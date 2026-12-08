@@ -1,7 +1,7 @@
 """Lagert Detaildaten der Kreise aus data/data.js in data/kd/<Land>.json aus (Nachladen beim Öffnen eines Kreises)."""
 import json, os, sys
 OUT = sys.argv[1]
-DETAIL = ['hist', 'intro', 'pyr', 'gdpTS', 'popTS', 'topGem', 'btw']
+DETAIL = ['hist', 'intro', 'pyr', 'gdpTS', 'popTS', 'topGem', 'btw', 'alqTS', 'avgAgeTS', 'incomeTS', 'pkwTS', 'a65TS']
 src = open(OUT + '/data/data.js').read()
 D = json.loads(src[len('window.DATA='):-1])
 os.makedirs(OUT + '/data/kd', exist_ok=True)

@@ -244,6 +244,12 @@ for kid in ('11000', '02000'):
     for f in RAF:
         if KR[kid].get(f) is None: KR[kid][f] = LA[kid[:2]].get(f)
     if not KR[kid].get('btw'): KR[kid]['btw'] = LA[kid[:2]].get('btw'); KR[kid]['btwWin'] = LA[kid[:2]].get('btwWin')
+# Zeitreihen aus dem Regionalatlas (Gebietsstand des jeweiligen Jahres)
+rts = json.load(open(D2 + 'ra_ts.json'))
+for key, by in rts.items():
+    for ags, ser in by.items():
+        o = LA.get(ags) if len(ags) == 2 else KR.get(ags)
+        if o is not None: o[key + 'TS'] = [[int(y), round(v, 1)] for y, v in sorted(ser.items(), key=lambda x: int(x[0]))]
 DATA['stand']['years2'] = dict(ra=years, pyr=yp, popTS='2014–2025', gem='31.12.2024')
 open(OUT + '/data/data.js', 'w').write('window.DATA=' + json.dumps(DATA, ensure_ascii=False, separators=(',', ':')) + ';')
 print('ok', len(DE['welterbe']), 'welterbe', len(DE['nationalparks']), 'NP', os.path.getsize(OUT + '/data/data.js') // 1024, 'KB')
