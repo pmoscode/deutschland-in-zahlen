@@ -40,6 +40,13 @@ for lid, l in LA.items():
     for f, (t, c) in RAF.items():
         l[f] = ok(ra[t]['1'].get(lid, {}).get(c))
 
+# Weitere Themen (Flächennutzung, Bildung, Betreuung, Wohnen, Tourismus, Unfälle, Pflege)
+ra2 = json.load(open(D2 + 'ra_data2.json'))
+for key, rec in ra2.items():
+    years[key] = rec['year']
+    for lid, l in LA.items(): l[key] = rec['1'].get(lid)
+    for kid, k in KR.items(): k[key] = rec['3'].get(kid)
+
 BTWP = [('btwCDU', 'CDU/CSU'), ('btwAfD', 'AfD'), ('btwSPD', 'SPD'), ('btwGRUENE', 'Grüne'), ('btwLINKE', 'Die Linke'), ('btwFDP', 'FDP')]
 def btw(o):
     vals = [(n, o.get(f)) for f, n in BTWP if o.get(f) is not None]

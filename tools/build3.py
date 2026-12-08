@@ -21,10 +21,12 @@ for r in ws.iter_rows(min_row=7, values_only=True):
                     area=r[8], pop=None if unbew else r[9], m=None if unbew else r[10], f=None if unbew else r[11],
                     plz=(r[13] if not unbew else r[9]) or None, lon=num(r[14]), lat=num(r[15]), reise=r[17], urb=r[19])
 A1, A2, A4 = att['ai002_1_5'], att['ai002_2_5'], att['ai002_4_5']
+RA2 = json.load(open(S + 'dl2/ra_data2.json')); GEMF = [k for k, v in RA2.items() if '5' in v]
 for ags, g in gem.items():
     a2 = A2.get(ags, {}); a4 = A4.get(ags, {})
     for k, c in [('a0_17', 'ai0203'), ('a18_24', 'ai0204'), ('a25_44', 'ai0205'), ('a45_64', 'ai0206'), ('a65', 'ai0207')]: g[k] = ok(a2.get(c))
     g['avgAge'] = ok(a4.get('ai0218'))
+    for key in GEMF: g[key] = RA2[key]['5'].get(ags)
     if g['pop'] and g['area']: g['dens'] = round(g['pop'] / g['area'], 1)
     if g['pop'] and g['f']: g['fem'] = round(g['f'] / g['pop'] * 100, 1)
 geo = {}
