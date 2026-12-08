@@ -24,25 +24,46 @@ python3 -m http.server 8000
 | `data/kd/*.json` | Detaildaten der Kreise je Land (Texte, Zeitreihen, Alterspyramiden, Wahlen) |
 | `data/gemidx.json` | Suchindex aller Gemeinden |
 | `wappen/` | Wappen und Flaggen (Wikimedia Commons) |
-| `tools/` | Python-Skripte, mit denen die Daten abgerufen und aufbereitet wurden |
+| `tools/` | Skripte zum Abrufen und Aufbereiten der Daten, Smoke-Test |
 
-Jeder Push auf `main` veröffentlicht die Seite über GitHub Actions auf GitHub Pages.
+Jeder Push auf `main` wird zuerst per Smoke-Test im Browser geprüft und dann über GitHub Actions auf GitHub Pages veröffentlicht.
 
 ## Daten aktualisieren
 
-Die Skripte in `tools/` legen Rohdaten in `tools/dl*/` ab (nicht im Repo). Benötigt wird Python 3 mit `openpyxl`.
+**Automatisch:** Der Workflow *Daten aktualisieren* lädt am 3. jedes Monats alle Quellen neu, baut die Daten, testet die Seite und schiebt das Ergebnis in den Branch `daten-update` mit einem Pull Request. Nach Prüfung des Diffs mergen, dann geht die Seite live. Manuell startbar unter *Actions → Daten aktualisieren → Run workflow*.
 
-1. `build.py` – Grunddaten (Destatis, Eurostat, Wikipedia, Wikidata), Grenzen, Wappenliste
-2. `fetchts.py`, `fetchra2.py` und `build2.py` – Regionalatlas inkl. Zeitreihen und weiterer Themen, Alterspyramiden, Wahlen, Geografie
-3. `split.py` – lagert Texte, Zeitreihen und Wahldaten der Kreise nach `data/kd/` aus (werden beim Öffnen eines Kreises nachgeladen)
-4. `fetchgem.py` und `build3.py` – Gemeindegrenzen und -kennzahlen
+**Lokal:**
 
-Stand der Daten: 08.12.2026. Personen und Mehrheiten können sich seitdem geändert haben.
+```sh
+cd tools
+python3 -m venv venv && venv/bin/pip install -r requirements.txt
+PYTHON=venv/bin/python ./update.sh          # alles laden und bauen
+PYTHON=venv/bin/python ./update.sh stat     # nur Statistik neu laden (schneller), dann bauen
+SKIP_FETCH=1 PYTHON=venv/bin/python ./update.sh   # nur bauen
+
+npm install && npx playwright install chromium && node smoke.mjs   # Smoke-Test
+```
+
+Was die Schritte tun:
+
+| Skript | Aufgabe |
+|---|---|
+| `fetch.py` | lädt alle Rohdaten nach `tools/dl*/` (nicht im Repo); Jahrgänge werden automatisch bestimmt |
+| `fetchra.py`, `fetchts.py`, `fetchra2.py`, `fetchgem.py` | Regionalatlas: Kennzahlen, Zeitreihen, weitere Themen, Gemeinden (von `fetch.py` aufgerufen) |
+| `build.py` | Grunddaten (Destatis, Eurostat, Wikipedia, Wikidata), Grenzen, Wappenliste |
+| `dlimg.py` | lädt fehlende Wappen und Flaggen |
+| `build2.py` | Regionalatlas, Zeitreihen, Alterspyramiden, Wahlen, Geografie |
+| `split.py` | lagert Kreisdetails nach `data/kd/` aus |
+| `build3.py` | Gemeindegrenzen und -kennzahlen |
+| `smoke.mjs` | klickt alle Länder, Stichproben-Kreise und -Gemeinden, alle Reiter und Kennzahlen durch |
+
+**Von Hand zu pflegen** (in `tools/fetch.py`): nach einer Landtagswahl das Lemma in `WAHLEN`, nach einem Regierungswechsel im Bund `EXTRA`. Die Kartengrenzen (`tools/geo/`, NUTS 2024) liegen im Repo; neu erzeugen mit `python3 fetch.py geo` (braucht Node).
 
 ## Quellen und Lizenzen
 
 - Statistisches Bundesamt (Destatis), Gemeindeverzeichnis – Datenlizenz Deutschland 2.0
 - Regionalatlas Deutschland der Statistischen Ämter des Bundes und der Länder; Gemeindegrenzen © GeoBasis-DE / BKG – dl-de/by-2-0
 - Eurostat (Regionalstatistik, GISCO NUTS 2024, © EuroGeographics)
+- Die Bundeswahlleiterin, Ergebnisse der Bundestagswahl 2025 nach Kreisen
 - Wikipedia (CC BY-SA 4.0) und Wikidata (CC0)
 - Wappen und Flaggen: Wikimedia Commons; Hoheitszeichen sind amtliche Werke bzw. unterliegen den jeweiligen Lizenzangaben auf Commons
