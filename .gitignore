@@ -4,3 +4,5 @@ tools/dl2/
 tools/dl3/
 tools/venv/
 __pycache__/
+
+.idea
