@@ -235,10 +235,11 @@ footer ul{padding-left:18px;margin:6px 0}
  <h2>Quellen</h2>
  <ul>
   <li>Fläche, Bevölkerung (31.12.2024, Basis Zensus 2022), alle Gemeinden mit PLZ, Gemeindeverband und Grad der Verstädterung: <a href="https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html">Statistisches Bundesamt, Gemeindeverzeichnis</a></li>
-  <li>Arbeitslosenquote, verfügbares Einkommen, Erwerbstätige nach Branchen, Pkw-Dichte, Krankenhausbetten, Altersgruppen, Bevölkerungsbewegung, Armutsgefährdung, Bundestagswahl 2025 je Kreis: <a href="https://regionalatlas.statistikportal.de/">Regionalatlas der Statistischen Ämter des Bundes und der Länder</a></li>
+  <li>Arbeitslosenquote, verfügbares Einkommen, Erwerbstätige nach Branchen, Pkw-Dichte, Krankenhausbetten, Altersgruppen, Bevölkerungsbewegung, Armutsgefährdung, Flächennutzung, Bildung, Betreuung, Pflege, Tourismus, Verkehrsunfälle und Zeitreihen: <a href="https://regionalatlas.statistikportal.de/">Regionalatlas der Statistischen Ämter des Bundes und der Länder</a></li>
   <li>BIP und Zeitreihen, Bevölkerung 2014–2025, Altersaufbau, Medianalter, Arbeitslosenquote nach ILO, Lebenserwartung: <a href="https://ec.europa.eu/eurostat/web/regions/database">Eurostat Regionalstatistik</a></li>
   <li>Gemeindegrenzen (Stand 2024), Altersgruppen und Durchschnittsalter der Gemeinden: Regionalatlas Deutschland, © GeoBasis-DE / BKG</li>
-  <li>Kartengrundlage: <a href="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics">Eurostat GISCO, NUTS 2024, 1:3 Mio.</a> © EuroGeographics</li>
+  <li>Bundestagswahl 2025 je Kreis (alle Parteien, Wahlbeteiligung): <a href="https://www.bundeswahlleiterin.de/bundestagswahlen/2025/ergebnisse/weitere-ergebnisse.html" target="_blank" rel="noopener">Die Bundeswahlleiterin</a></li>
+<li>Kartengrundlage: <a href="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics">Eurostat GISCO, NUTS 2024, 1:3 Mio.</a> © EuroGeographics</li>
   <li>Politik, Wahlen, Geschichte, Kfz-Kennzeichen, Verwaltungsspitzen, Wappen, Flaggen, Feiertage, Nationalparks, Welterbe, höchste Berge: <a href="https://de.wikipedia.org/">Wikipedia</a> (CC BY-SA) und <a href="https://www.wikidata.org/">Wikidata</a></li>
  </ul>
  <p>Abgerufen am 08.12.2026. Personen und Mehrheiten können sich seitdem geändert haben. Das Jahr jeder Kennzahl steht an der Zahl.</p>
@@ -309,8 +310,16 @@ const M = [
  {g:'Tourismus und Verkehr', id:'stay', label:'Ø Aufenthaltsdauer der Gäste', unit:' Tage', f:d1, src:`Regionalatlas (Beherbergung), ${Y2.stay}`},
  {g:'Tourismus und Verkehr', id:'unf', label:'Straßenverkehrsunfälle je 10.000 Einw.', f:d1, src:`Regionalatlas, ${Y2.unf}`},
  {g:'Tourismus und Verkehr', id:'tote', label:'Verkehrstote je 100.000 Einw.', f:d1, src:`Regionalatlas, ${Y2.tote}`},
- {g:'Politik', id:'btwWin', label:'Bundestagswahl 2025: stärkste Partei', cat:true, src:'Regionalatlas, Zweitstimmen 2025'},
- {g:'Politik', id:'btwTurnout', label:'Bundestagswahl 2025: Wahlbeteiligung', unit:' %', f:d1, src:'Regionalatlas, 2025'},
+ {g:'Politik', id:'btwWin', label:'Bundestagswahl 2025: stärkste Partei', cat:true, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zCDU', label:'Zweitstimmen CDU/CSU 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zAfD', label:'Zweitstimmen AfD 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zSPD', label:'Zweitstimmen SPD 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zGRUENE', label:'Zweitstimmen Grüne 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zLINKE', label:'Zweitstimmen Die Linke 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zBSW', label:'Zweitstimmen BSW 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zFDP', label:'Zweitstimmen FDP 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'zFW', label:'Zweitstimmen Freie Wähler 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
+ {g:'Politik', id:'btwTurnout', label:'Bundestagswahl 2025: Wahlbeteiligung', unit:' %', f:d1, src:'Die Bundeswahlleiterin, 2025'},
  {g:'Politik', id:'party', label:'Partei der Verwaltungsspitze', cat:true, src:'Wikipedia, Stand 12/2026'},
 ];
 const MI = Object.fromEntries(M.map(m => [m.id, m]));
@@ -848,7 +857,7 @@ const LAND = {
   ${facts([['Letzte Wahl',l.lastElection],['Nächste Wahl',l.nextElection],['Stimmen im Bundesrat',l.bundesrat]])}
   ${l.id==='11' ? '<p class="note">Nach der Wahl vom 20. September 2026 ist der Senat geschäftsführend im Amt.</p>' : ''}${l.id==='15' ? '<p class="note">Die Landesregierung wird von der AfD allein gestellt (39 von 83 Sitzen, Minderheitsregierung laut Quelle).</p>' : ''}
   ${l.ltw?.res?.length ? `<h3>${esc(l.ltw.title)} <small>${l.ltw.turnout ? 'Wahlbeteiligung ' + d1(l.ltw.turnout) + ' %' : ''}</small></h3>${electionBars(l.ltw.res, l.ltw.prev ? 'der Wahl ' + l.ltw.prev : '')}` : ''}
-  <h3>Bundestagswahl 2025 in ${esc(l.name)} <small>Wahlbeteiligung ${d1(l.btwTurnout)} %</small></h3>${electionBars(l.btw.map(r => [r[0], r[1], null]))}<p class="src">Regionalatlas; BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>`,
+  <h3>Bundestagswahl 2025 in ${esc(l.name)} <small>Wahlbeteiligung ${d1(l.btwTurnout)} %</small></h3>${electionBars(l.btw.map(r => [r[0], r[1], null]))}<p class="src">Zweitstimmen, endgültiges Ergebnis; Die Bundeswahlleiterin (Ergebnisse nach Kreisen).</p>`,
  leben: l => `<h3>Flächennutzung</h3>${stackBlock([[l.name, l]], luParts, luNote())}${lebenBlock(l, id => rankL(l, id))}`,
  geschichte: l => `${facts([['Gründung',l.founded],['Verfassung vom',l.verfassung],['Teil der Bundesrepublik seit',l.beitritt]])}<h3>Geschichte</h3><p class="lead">${esc(l.hist || 'Keine Zusammenfassung verfügbar.')}</p><p class="links"><a href="${wp(l.wp)}#Geschichte">Weiterlesen auf Wikipedia</a></p>`,
  geografie: l => `${facts([['Fläche', i0(l.area) + ' km²'],['Höchste Erhebung', l.peak ? `${l.peak[0]}, ${l.peak[1]} m (${l.peak[2]})` : ''],['Gemeinden', i0(l.nGem)],['Gesetzliche Feiertage', l.nFeiertage ? l.nFeiertage + ' im Großteil des Landes' : '']])}
@@ -886,7 +895,7 @@ const KREIS = {
   <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
  politik: k => { const l = LA[k.land]; return `${person(k.leaderTitle || 'Verwaltungsspitze', k.leader, normParty(k.leaderParty))}
   <p class="muted small">Verwaltungsspitze laut Wikipedia-Infobox, Stand Dezember 2026.</p>
-  <h3>Bundestagswahl 2025 in ${esc(kName(k))} <small>Wahlbeteiligung ${d1(k.btwTurnout)} %</small></h3>${k.btw ? electionBars(k.btw.map(r => [r[0], r[1], null])) : '<p class="muted">Keine Daten.</p>'}<p class="src">Zweitstimmen, Regionalatlas. BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>
+  <h3>Bundestagswahl 2025 in ${esc(kName(k))} <small>Wahlbeteiligung ${d1(k.btwTurnout)} %</small></h3>${k.btw ? electionBars(k.btw.map(r => [r[0], r[1], null])) : '<p class="muted">Keine Daten.</p>'}<p class="src">Zweitstimmen, endgültiges Ergebnis; Die Bundeswahlleiterin (Ergebnisse nach Kreisen). Briefwahlstimmen sind dem Kreis zugeordnet.</p>
   <h3>Landesebene: ${esc(l.name)}</h3>${person(l.headTitle, l.head, l.party)}${person('Koalition', l.coalition, '')}
   <p><button class="btn" data-totab="politik" data-land="${l.id}">Landtag und Landtagswahl ansehen →</button></p>`; },
  leben: k => { const l = LA[k.land]; return `<h3>Flächennutzung</h3>${stackBlock([[kName(k), k], [l.name, l]], luParts, luNote(kName(k)))}${lebenBlock(k, id => bad(l[id]) ? '' : l.name + ': ' + fmtM(MI[id], l[id]))}`; },
@@ -945,7 +954,7 @@ function cmpView() {
   <h3>Altersgruppen <small>${Y2.a65}</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(ageParts(x.o))}</div>`).join('')}<div class="lg">${ageParts(items[0].o).map(p => `<span class="sw"><i style="background:${p.c}"></i>${esc(p.l)}</span>`).join('')}</div><p class="src">Regionalatlas, Anteile in %. Genaue Werte erscheinen beim Darüberfahren der Segmente; Anteil unter 18 und 65+ stehen auch in der Tabelle oben.</p>
   <h3>Bundestagswahl 2025 <small>Zweitstimmen</small></h3>${items.map(x => `<div class="stackrow"><span class="cmph"><i style="background:${x.c}"></i>${esc(x.n)}</span>${stacked(btwParts(x.o))}</div>`).join('')}<div class="lg">${PORD.map(p => `<span class="sw"><i style="background:${pcol(p)}"></i>${esc(p)}</span>`).join('')}</div>
   <div class="scroll"><table class="mob"><thead><tr><th>Partei</th>${items.map(x => `<th class="n">${esc(x.n)}</th>`).join('')}</tr></thead><tbody>${PORD.map(p => `<tr><td data-l="Partei">${chip(p)}</td>${items.map(x => cell(x, esc(d1((x.o.btw || []).find(b => b[0] === p)?.[1]) + ' %'))).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="src">Regionalatlas; BSW, Freie Wähler und weitere Parteien sind in „Sonstige“ enthalten.</p>`;
+  <p class="src">Zweitstimmen, endgültiges Ergebnis; Die Bundeswahlleiterin (Ergebnisse nach Kreisen).</p>`;
 }
 function openCmp(push=true) {
  if (!cmp.length) return go();

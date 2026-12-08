@@ -57,6 +57,35 @@ def btw(o):
     for f, _ in BTWP: o.pop(f, None)
 for o in list(KR.values()) + list(LA.values()): btw(o)
 
+# Bundestagswahl 2025 nach Kreisen von der Bundeswahlleiterin (alle Parteien; ersetzt die Regionalatlas-Werte)
+# Quelle: https://www.bundeswahlleiterin.de/bundestagswahlen/2025/ergebnisse/weitere-ergebnisse.html (btw2025kreis.csv)
+import csv
+BWL = {'CDU': 'CDU/CSU', 'CSU': 'CDU/CSU', 'AfD': 'AfD', 'SPD': 'SPD', 'GRÜNE': 'Grüne', 'Die Linke': 'Die Linke', 'BSW': 'BSW', 'FDP': 'FDP', 'FREIE WÄHLER': 'Freie Wähler'}
+rows = list(csv.reader(open(D2 + 'btw2025kreis.csv', encoding='utf-8-sig'), delimiter=';'))
+hd = rows[4]; zs = [i for i, x in enumerate(hd) if x.endswith(' - Zweitstimmen')]
+iv = hd.index('Gültige - Zweitstimmen'); iA, iB = 3, 4
+ZK = {'CDU/CSU': 'CDU', 'AfD': 'AfD', 'SPD': 'SPD', 'Grüne': 'GRUENE', 'Die Linke': 'LINKE', 'BSW': 'BSW', 'FDP': 'FDP', 'Freie Wähler': 'FW'}
+agg = {}
+def add(key, r):
+    a = agg.setdefault(key, {'A': 0, 'B': 0, 'V': 0, 'P': {}})
+    a['A'] += int(r[iA] or 0); a['B'] += int(r[iB] or 0); a['V'] += int(r[iv] or 0)
+    for i in zs:
+        n = hd[i].split(' - ')[0]
+        if n in BWL: a['P'][BWL[n]] = a['P'].get(BWL[n], 0) + int(r[i] or 0)
+for r in rows[5:]:
+    if len(r) < 10 or not r[1].strip(): continue
+    kid = '11000' if r[1].startswith('11') else r[1]
+    add(kid, r); add(kid[:2], r)
+for key, a in agg.items():
+    o = LA.get(key) if len(key) == 2 else KR.get(key)
+    if o is None: print('BTW: unbekannt', key); continue
+    res = sorted(([n, round(100 * v / a['V'], 1)] for n, v in a['P'].items()), key=lambda x: -x[1])
+    res.append(['Sonstige', round(100 - sum(v for _, v in res), 1)])
+    o['btw'] = res; o['btwWin'] = res[0][0]; o['btwTurnout'] = round(100 * a['B'] / a['A'], 1)
+    for n, v in res: o['z' + ZK.get(n, '')] = v if n in ZK else None
+    o.pop('z', None)
+print('BTW BWL', sum(len(k) == 5 for k in agg), 'Kreise')
+
 # ---------- Eurostat Zeitreihen + Pyramiden ----------
 def series(path, unit=None):
     d = json.load(open(path)); ids = d['id']; size = d['size']
