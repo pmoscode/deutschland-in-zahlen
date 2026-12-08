@@ -1,8 +1,9 @@
 .DS_Store
+.idea/
+__pycache__/
 tools/dl/
 tools/dl2/
 tools/dl3/
 tools/venv/
-__pycache__/
-
-.idea
+tools/node_modules/
+tools/images.json

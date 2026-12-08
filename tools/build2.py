@@ -147,10 +147,7 @@ DE['topGem'] = [[x[0], x[1], x[2], x[4]] for x in sorted([x + [kid] for kid, v i
 
 # ---------- Wahlen ----------
 wp2 = json.load(open(D2 + 'wp2.json'))
-ELEC = {'08': 'Landtagswahl in Baden-Württemberg 2026', '09': 'Landtagswahl in Bayern 2023', '12': 'Landtagswahl in Brandenburg 2024', '04': 'Bürgerschaftswahl in Bremen 2023',
-        '06': 'Landtagswahl in Hessen 2023', '13': 'Landtagswahl in Mecklenburg-Vorpommern 2026', '03': 'Landtagswahl in Niedersachsen 2022', '05': 'Landtagswahl in Nordrhein-Westfalen 2022',
-        '07': 'Landtagswahl in Rheinland-Pfalz 2026', '10': 'Landtagswahl im Saarland 2022', '14': 'Landtagswahl in Sachsen 2024', '15': 'Landtagswahl in Sachsen-Anhalt 2026',
-        '01': 'Landtagswahl in Schleswig-Holstein 2022', '16': 'Landtagswahl in Thüringen 2024', '11': 'Wahl zum Abgeordnetenhaus von Berlin 2026', '02': 'Bürgerschaftswahl in Hamburg 2025'}
+ELEC = json.load(open(D2 + 'wahlen.json'))  # Landesschlüssel -> Lemma der letzten Landtagswahl (gepflegt in fetch.py)
 PNAME = {'FW(BY)': 'Freie Wähler', 'FW(BV)': 'Freie Wähler', 'FW': 'Freie Wähler', 'Sonst.': 'Sonstige', 'Union': 'CDU/CSU', 'Linke': 'Die Linke', 'LINKE': 'Die Linke', 'GRÜNE': 'Grüne'}
 def wahl(title):
     ib = infobox(wp2[title]['wt'], 'Wahldiagramm')
@@ -286,6 +283,7 @@ for key, by in rts.items():
     for ags, ser in by.items():
         o = LA.get(ags) if len(ags) == 2 else KR.get(ags)
         if o is not None: o[key + 'TS'] = [[int(y), round(v, 1)] for y, v in sorted(ser.items(), key=lambda x: int(x[0]))]
-DATA['stand']['years2'] = dict(ra=years, pyr=yp, popTS='2014–2025', gem='31.12.2024')
+_py = sorted({int(y) for ser in pop0.values() for y in ser})
+DATA['stand']['years2'] = dict(ra=years, pyr=yp, popTS=f'{_py[0]}–{_py[-1]}', gem=json.load(open(D2 + 'meta.json'))['stichtag'], geoGem=json.load(open(D2 + 'meta.json')).get('geoGem'))
 open(OUT + '/data/data.js', 'w').write('window.DATA=' + json.dumps(DATA, ensure_ascii=False, separators=(',', ':')) + ';')
 print('ok', len(DE['welterbe']), 'welterbe', len(DE['nationalparks']), 'NP', os.path.getsize(OUT + '/data/data.js') // 1024, 'KB')

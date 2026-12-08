@@ -274,7 +274,7 @@ de = dict(
          ['Nord–Süd-Ausdehnung', 'ca. 874 km Luftlinie'], ['Breitengrade', '47°16′ bis 55°03′ N'], ['Waldanteil', 'rund 30 % der Landfläche']],
     coa="DEW", flag="DEF",
 )
-data = dict(de=de, laender=laender, kreise=kreise, stand=dict(destatis='31.12.2024 (Bevölkerung auf Grundlage Zensus 2022)', abruf='08.12.2026'))
+data = dict(de=de, laender=laender, kreise=kreise, stand=dict(destatis=json.load(open(S + '/dl2/meta.json'))['stichtag'] + ' (Bevölkerung auf Grundlage Zensus 2022)', abruf=__import__('datetime').date.today().strftime('%d.%m.%Y')))
 os.makedirs(OUT + '/data', exist_ok=True)
 open(OUT + '/data/data.js', 'w').write('window.DATA=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';')
 g1 = open(S + '/geo/de1.json').read(); g3 = open(S + '/geo/de3.json').read()

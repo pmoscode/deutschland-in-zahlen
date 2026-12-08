@@ -237,21 +237,24 @@ footer ul{padding-left:18px;margin:6px 0}
 <footer>
  <h2>Quellen</h2>
  <ul>
-  <li>Fläche, Bevölkerung (31.12.2024, Basis Zensus 2022), alle Gemeinden mit PLZ, Gemeindeverband und Grad der Verstädterung: <a href="https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html">Statistisches Bundesamt, Gemeindeverzeichnis</a></li>
+  <li>Fläche, Bevölkerung (<span data-st="gem"></span>, Basis Zensus 2022), alle Gemeinden mit PLZ, Gemeindeverband und Grad der Verstädterung: <a href="https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html">Statistisches Bundesamt, Gemeindeverzeichnis</a></li>
   <li>Arbeitslosenquote, verfügbares Einkommen, Erwerbstätige nach Branchen, Pkw-Dichte, Krankenhausbetten, Altersgruppen, Bevölkerungsbewegung, Armutsgefährdung, Flächennutzung, Bildung, Betreuung, Pflege, Tourismus, Verkehrsunfälle und Zeitreihen: <a href="https://regionalatlas.statistikportal.de/">Regionalatlas der Statistischen Ämter des Bundes und der Länder</a></li>
-  <li>BIP und Zeitreihen, Bevölkerung 2014–2025, Altersaufbau, Medianalter, Arbeitslosenquote nach ILO, Lebenserwartung: <a href="https://ec.europa.eu/eurostat/web/regions/database">Eurostat Regionalstatistik</a></li>
-  <li>Gemeindegrenzen (Stand 2024), Altersgruppen und Durchschnittsalter der Gemeinden: Regionalatlas Deutschland, © GeoBasis-DE / BKG</li>
+  <li>BIP und Zeitreihen, Bevölkerung <span data-st="popTS"></span>, Altersaufbau, Medianalter, Arbeitslosenquote nach ILO, Lebenserwartung: <a href="https://ec.europa.eu/eurostat/web/regions/database">Eurostat Regionalstatistik</a></li>
+  <li>Gemeindegrenzen (Stand <span data-st="geoGem"></span>), Altersgruppen und Durchschnittsalter der Gemeinden: Regionalatlas Deutschland, © GeoBasis-DE / BKG</li>
   <li>Bundestagswahl 2025 je Kreis (alle Parteien, Wahlbeteiligung): <a href="https://www.bundeswahlleiterin.de/bundestagswahlen/2025/ergebnisse/weitere-ergebnisse.html" target="_blank" rel="noopener">Die Bundeswahlleiterin</a></li>
 <li>Kartengrundlage: <a href="https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics">Eurostat GISCO, NUTS 2024, 1:3 Mio.</a> © EuroGeographics</li>
   <li>Politik, Wahlen, Geschichte, Kfz-Kennzeichen, Verwaltungsspitzen, Wappen, Flaggen, Feiertage, Nationalparks, Welterbe, höchste Berge: <a href="https://de.wikipedia.org/">Wikipedia</a> (CC BY-SA) und <a href="https://www.wikidata.org/">Wikidata</a></li>
  </ul>
- <p>Abgerufen am 08.12.2026. Personen und Mehrheiten können sich seitdem geändert haben. Das Jahr jeder Kennzahl steht an der Zahl.</p>
+ <p>Abgerufen am <span data-st="abruf"></span>. Personen und Mehrheiten können sich seitdem geändert haben. Das Jahr jeder Kennzahl steht an der Zahl.</p>
 </footer>
 <script src="data/geo.js"></script>
 <script src="data/data.js"></script>
 <script>
 {
 const D = window.DATA, G = window.GEO, Y = D.de.years, Y2 = D.stand.years2.ra;
+/* Stichtage aus den Daten statt fest im Text: ST = Bevölkerungsstand, ABM = Abrufmonat */
+const ST = D.stand.years2.gem, ABM = (([d, m, y]) => new Date(y, m - 1, d).toLocaleDateString('de-DE', {month:'long', year:'numeric'}))(D.stand.abruf.split('.'));
+document.querySelectorAll('[data-st]').forEach(e => { e.textContent = e.dataset.st === 'abruf' ? D.stand.abruf : D.stand.years2[e.dataset.st] ?? ''; });
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf0 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0}), nf1 = new Intl.NumberFormat('de-DE', {minimumFractionDigits:1, maximumFractionDigits:1});
@@ -279,8 +282,8 @@ const normParty = p => { const s = String(p||'–'); if (/grün/i.test(s)) retur
 
 /* ---------- Kennzahlen ---------- */
 const M = [
- {g:'Bevölkerung', id:'pop', gem:1, label:'Einwohner', f:i0, log:true, src:'Destatis, 31.12.2024'},
- {g:'Bevölkerung', id:'dens', gem:1, label:'Einwohner je km²', f:i0, log:true, src:'Destatis, 31.12.2024'},
+ {g:'Bevölkerung', id:'pop', gem:1, label:'Einwohner', f:i0, log:true, src:`Destatis, ${ST}`},
+ {g:'Bevölkerung', id:'dens', gem:1, label:'Einwohner je km²', f:i0, log:true, src:`Destatis, ${ST}`},
  {g:'Bevölkerung', id:'area', gem:1, label:'Fläche', unit:' km²', f:i0, src:'Destatis'},
  {g:'Bevölkerung', id:'popDev', label:'Bevölkerungsentwicklung je 10.000 Einw.', f:sg1, div:true, src:`Regionalatlas, ${Y2.popDev}`},
  {g:'Bevölkerung', id:'migSaldo', label:'Wanderungssaldo je 10.000 Einw.', f:sg1, div:true, src:`Regionalatlas, ${Y2.migSaldo}`},
@@ -289,7 +292,7 @@ const M = [
  {g:'Bevölkerung', id:'a65', gem:1, label:'Anteil 65 Jahre und älter', unit:' %', f:d1, src:`Regionalatlas, ${Y2.a65}`},
  {g:'Bevölkerung', id:'a0_17', gem:1, label:'Anteil unter 18 Jahre', unit:' %', f:d1, src:`Regionalatlas, ${Y2.a0_17}`},
  {g:'Bevölkerung', id:'ausl', label:'Ausländeranteil', unit:' %', f:d1, src:`Regionalatlas, ${Y2.ausl}`},
- {g:'Bevölkerung', id:'fem', gem:1, label:'Frauenanteil', unit:' %', f:d1, src:'Destatis, 31.12.2024'},
+ {g:'Bevölkerung', id:'fem', gem:1, label:'Frauenanteil', unit:' %', f:d1, src:`Destatis, ${ST}`},
  {g:'Wirtschaft und Arbeit', id:'gdpHab', label:'BIP je Einwohner', unit:' €', f:i0, log:true, src:`Eurostat; Kreise ${Y.gdpK}, Länder ${Y.gdp}`},
  {g:'Wirtschaft und Arbeit', id:'income', label:'Verfügbares Einkommen je Einw.', unit:' €', f:i0, src:`Regionalatlas, ${Y2.income}`},
  {g:'Wirtschaft und Arbeit', id:'alq', label:'Arbeitslosenquote', unit:' %', f:d1, src:`Regionalatlas (Bundesagentur für Arbeit), ${Y2.alq}`},
@@ -323,7 +326,7 @@ const M = [
  {g:'Politik', id:'zFDP', label:'Zweitstimmen FDP 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
  {g:'Politik', id:'zFW', label:'Zweitstimmen Freie Wähler 2025', unit:' %', f:d1, src:'Die Bundeswahlleiterin, Zweitstimmen 2025'},
  {g:'Politik', id:'btwTurnout', label:'Bundestagswahl 2025: Wahlbeteiligung', unit:' %', f:d1, src:'Die Bundeswahlleiterin, 2025'},
- {g:'Politik', id:'party', label:'Partei der Verwaltungsspitze', cat:true, src:'Wikipedia, Stand 12/2026'},
+ {g:'Politik', id:'party', label:'Partei der Verwaltungsspitze', cat:true, src:`Wikipedia, Stand ${ABM}`},
 ];
 const MI = Object.fromEntries(M.map(m => [m.id, m]));
 const fmtM = (m, v) => bad(v) ? '–' : m.f(v) + (m.unit || '');
@@ -835,7 +838,7 @@ const popNote = '<p class="src">Eurostat, Stand jeweils 1. Januar. Bis 2022 Fort
 const DE = {
  head: () => `${img(D.de.flag,'Flagge Deutschlands','flag')}${img(D.de.coa,'Bundeswappen')}<div><h2>Bundesrepublik Deutschland</h2><p>${esc(D.de.info['Staats- und Regierungsform'])} · Hauptstadt Berlin</p></div>`,
  ueberblick: () => { const d = D.de, I = d.info; const s = KL.filter(k => /Stadt/.test(k.typ)).length; return `
-  <div class="kpis">${kpi('Einwohner', I['Einwohnerzahl'].split(' (')[0], '30.06.2026')}${kpi('Fläche', i0(d.area)+' km²')}${kpi('Einwohner je km²', i0(d.pop/d.area), '2024')}${kpi('BIP', d1(d.gdp/1e6)+' Bio. €', Y.gdp)}${kpi('BIP je Einwohner', i0(d.gdpHab)+' €', Y.gdp)}${kpi('Medianalter', d1(d.medAge)+' J.', Y.age)}${kpi('Arbeitslosenquote', d1(d.unemp)+' %', 'ILO '+Y.une)}${kpi('Lebenserwartung', d1(d.life)+' J.', Y.life)}</div>
+  <div class="kpis">${kpi('Einwohner', I['Einwohnerzahl'].split(' (')[0], (I['Einwohnerzahl'].match(/\(([^)]+)\)/) || ['', ''])[1])}${kpi('Fläche', i0(d.area)+' km²')}${kpi('Einwohner je km²', i0(d.pop/d.area), ST)}${kpi('BIP', d1(d.gdp/1e6)+' Bio. €', Y.gdp)}${kpi('BIP je Einwohner', i0(d.gdpHab)+' €', Y.gdp)}${kpi('Medianalter', d1(d.medAge)+' J.', Y.age)}${kpi('Arbeitslosenquote', d1(d.unemp)+' %', 'ILO '+Y.une)}${kpi('Lebenserwartung', d1(d.life)+' J.', Y.life)}</div>
   <h3>Steckbrief</h3>${facts([['Hauptstadt',I['Hauptstadt']],['Verfassung',I['Verfassung']],['Amtssprache',I['Amtssprache']],['Währung',I['Währung']],['Nationalhymne',I['Nationalhymne']],['Nationalfeiertag',I['Nationalfeiertag']],['HDI',I['Index der menschlichen Entwicklung (HDI)']],['Zeitzone',I['Zeitzone']],['Kfz-Kennzeichen',I['Kfz-Kennzeichen']],['ISO 3166',I['ISO 3166']],['Internet-TLD',I['Internet-TLD']],['Telefonvorwahl',I['Telefonvorwahl']],['Gliederung', `16 Länder, ${KL.length} Kreise (${KL.length - s} Landkreise, ${s} kreisfreie Städte), ${i0(d.nGem)} Gemeinden`]])}
   <h3>Über Deutschland</h3><p class="lead">${esc(d.intro)}</p><p class="links"><a href="${wp('Deutschland')}">Wikipedia: Deutschland</a></p>`; },
  bevoelkerung: () => { const d = D.de, last = d.popTS[d.popTS.length-1];
@@ -870,7 +873,7 @@ const DE = {
   <h3>${d.nationalparks.length} Nationalparks</h3><div class="scroll"><table class="mob"><thead><tr><th>Nationalpark</th><th>Länder</th><th class="n">Gründung</th><th class="n">Fläche (ha)</th></tr></thead><tbody>${d.nationalparks.map(n => `<tr><td data-l="Nationalpark">${esc(n[0])}</td><td data-l="Länder">${esc(n[3].map(id => LA[id].abbr).join(', '))}</td><td class="n" data-l="Gründung">${esc(n[1])}</td><td class="n" data-l="Fläche">${esc(n[2])}</td></tr>`).join('')}</tbody></table></div>
   <h3>${d.welterbe.length} UNESCO-Welterbestätten</h3><div class="scroll"><table class="mob"><thead><tr><th>Stätte</th><th>Ort</th><th class="n">Seit</th><th>Art</th></tr></thead><tbody>${d.welterbe.map(w => `<tr><td data-l="Stätte">${esc(w.n)}</td><td data-l="Ort">${w.k ? `<a href="#k-${esc(w.k)}">${esc(kName(KR[w.k]))}</a>` : w.l.length ? esc(w.l.map(id => LA[id].abbr).join(', ')) : '<span class="muted">mehrere Orte</span>'}</td><td class="n" data-l="Seit">${esc(w.y)}</td><td data-l="Art">${esc(w.t)}</td></tr>`).join('')}</tbody></table></div>
   <h3>Größte Städte</h3>${barList(d.topGem.map(g => ({label:g[0], v:g[1], id:g[3]})), i0)}
-  <p class="src">Quellen: Wikipedia (Geographie Deutschlands, Nationalparks in Deutschland, Welterbe in Deutschland, höchste Berge der Länder); Destatis Gemeindeverzeichnis 31.12.2024.</p>`; },
+  <p class="src">Quellen: Wikipedia (Geographie Deutschlands, Nationalparks in Deutschland, Welterbe in Deutschland, höchste Berge der Länder); Destatis Gemeindeverzeichnis ${ST}.</p>`; },
  vergleich: () => `<p class="muted">Klick auf eine Spalte sortiert, Klick auf eine Zeile öffnet das Land.</p>${table([
   {k:'name',l:'Land',v:r=>r.name,h:r=>`<b>${esc(r.name)}</b>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},
   {k:'gdpHab',l:'BIP/Einw. €',v:r=>r.gdpHab,f:i0,n:1},{k:'income',l:'Einkommen €',v:r=>r.income,f:i0,n:1},{k:'alq',l:'ALQ %',v:r=>r.alq,f:d1,n:1},{k:'medAge',l:'Medianalter',v:r=>r.medAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1},{k:'life',l:'Lebenserw.',v:r=>r.life,f:d1,n:1},{k:'pkw',l:'Pkw/1.000',v:r=>r.pkw,f:i0,n:1}],
@@ -885,7 +888,7 @@ const LAND = {
   <h3>Steckbrief</h3>${facts([['Hauptstadt', `${l.cap} (${i0(l.capPop)} Einw.)`],['Größte Stadt',l.bigCity],['Bevölkerungsanteil', d1(l.pop/D.de.pop*100)+' % Deutschlands'],['Regierungschef', `${l.head} (${l.party})`],['Kreise', ['11','02'].includes(l.id) ? 'Stadtstaat' : `${l.kreise.length} (${lk} Landkreise, ${l.kreise.length-lk} kreisfreie Städte)`],['Gemeinden', i0(l.nGem)],['Sprachen',l.langs],['Landeshymne',l.hymn],['Wahlspruch',l.motto],['Schulden',l.debt],['ISO 3166-2','DE-'+l.abbr],['Website', webLink(l.web), true]])}
   <h3>Über ${esc(l.name)}</h3><p class="lead">${esc(l.intro)}</p><p class="links"><a href="${wp(l.wp)}">Wikipedia: ${esc(l.wp)}</a></p>`; },
  bevoelkerung: l => { const last = l.popTS[l.popTS.length-1];
-  return `<div class="kpis">${kpi('Einwohner', i0(l.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(l.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(l.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(l.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(l.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(l.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(l.avgAge)+' J.', Y2.avgAge)}${kpi('Frauenanteil', d1(l.fem)+' %', '2024')}</div>
+  return `<div class="kpis">${kpi('Einwohner', i0(l.pop), ST)}${kpi('Entwicklung je 10.000 Einw.', sg1(l.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(l.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(l.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(l.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(l.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(l.avgAge)+' J.', Y2.avgAge)}${kpi('Frauenanteil', d1(l.fem)+' %', '2024')}</div>
   <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[l.name, l, 'var(--acc)']])}${popNote}
   ${TSA([l.name, l])}
   <h3>Altersaufbau</h3>${pyramid(l.pyr, 'Alterspyramide ' + l.name)}
@@ -909,7 +912,7 @@ const LAND = {
   <h3>Nationalparks</h3>${l.nps?.length ? `<ul>${l.nps.map(n => `<li><b>${esc(n[0])}</b> <span class="muted">· gegründet ${esc(n[1])} · ${esc(n[2])} ha</span></li>`).join('')}</ul>` : '<p class="muted">Kein Nationalpark.</p>'}
   <h3>UNESCO-Welterbe</h3>${l.welterbe?.length ? `<ul>${l.welterbe.map(w => `<li><b>${esc(w[0])}</b> <span class="muted">· seit ${esc(w[1])} · ${esc(w[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Keine Welterbestätte zugeordnet.</p>'}
   <h3>Gesetzliche Feiertage</h3>${l.feiertage?.length ? `<div class="cols2 small">${l.feiertage.map(f => `<div>${esc(f)}</div>`).join('')}</div>` : ''}
-  <p class="src">Quellen: Wikipedia (Feiertag (Deutschland), Nationalparks, Welterbe, höchste Berge der Länder); Destatis Gemeindeverzeichnis 31.12.2024.</p>`,
+  <p class="src">Quellen: Wikipedia (Feiertag (Deutschland), Nationalparks, Welterbe, höchste Berge der Länder); Destatis Gemeindeverzeichnis ${ST}.</p>`,
  vergleich: l => { const de = {dens: D.de.pop/D.de.area, medAge: D.de.medAge, gdpHab: D.de.gdpHab};
   return `<p class="muted">So steht ${esc(l.name)} im Vergleich zu allen 16 Ländern. Der rote Strich zeigt die Position zwischen dem niedrigsten und dem höchsten Land.</p>
   <div class="cmp">${CMP.map(id => cmpCard(MI[id], l, LL, 'Länder', de, 'Deutschland', 'Länder')).join('')}</div>
@@ -927,7 +930,7 @@ const KREIS = {
   <h3>Steckbrief</h3>${facts([['Amtlicher Name',k.name],['Art',k.typ],['Land',LA[k.land].name],['Verwaltungssitz',k.seat],['Regierungsbezirk',k.rb],['Kfz-Kennzeichen',k.kfz],[k.leaderTitle || 'Verwaltungsspitze', `${k.leader}${k.leaderParty && k.leaderParty !== '–' ? ' (' + k.leaderParty + ')' : ''}`],['Gemeinden', k.nGem > 1 ? `${i0(k.nGem)}, davon ${i0(k.nStadt)} Städte` : ''],['Gliederung',k.gliederung],['Höhe', k.hoehe ? k.hoehe + ' m ü. NHN' : ''],['Postleitzahlen',k.plz],['Vorwahl',k.vorwahl],['Regionalschlüssel',k.id],['Website', webLink(k.web), true]])}
   <h3>Über ${esc(kName(k))}</h3><p class="lead">${esc(k.intro)}</p><p class="links"><a href="${wp(k.wp)}">Wikipedia: ${esc(k.wp)}</a></p>`,
  bevoelkerung: k => { const l = LA[k.land], last = k.popTS[k.popTS.length-1];
-  return `<div class="kpis">${kpi('Einwohner', i0(k.pop), '31.12.2024')}${kpi('Entwicklung je 10.000 Einw.', sg1(k.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(k.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(k.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(k.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(k.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(k.avgAge)+' J.', Y2.avgAge)}${kpi('Altenquotient', d1(k.oldQ), '65+ je 100 im Alter 20–64')}</div>
+  return `<div class="kpis">${kpi('Einwohner', i0(k.pop), ST)}${kpi('Entwicklung je 10.000 Einw.', sg1(k.popDev), Y2.popDev)}${kpi('Geburten je 10.000', d1(k.birth), Y2.birth)}${kpi('Sterbefälle je 10.000', d1(k.death), Y2.death)}${kpi('Wanderungssaldo je 10.000', sg1(k.migSaldo), Y2.migSaldo)}${kpi('Ausländeranteil', d1(k.ausl)+' %', Y2.ausl)}${kpi('Durchschnittsalter', d1(k.avgAge)+' J.', Y2.avgAge)}${kpi('Altenquotient', d1(k.oldQ), '65+ je 100 im Alter 20–64')}</div>
   <h3>Einwohner 2014–${last?.[0]}</h3>${popSeries([[kName(k), k, 'var(--acc)']])}${popNote}
   ${TSA([kName(k), k], [l.name, l])}
   <h3>Altersaufbau</h3>${pyramid(k.pyr, 'Alterspyramide ' + kName(k))}
@@ -938,7 +941,7 @@ const KREIS = {
   ${TSW([kName(k), k], [l.name, l])}
   <h3>Erwerbstätige nach Wirtschaftsbereichen <small>${Y2.sProd}</small></h3>${stackBlock([[kName(k), k], [l.name, l]], secParts, 'Regionalatlas, Anteil an allen Erwerbstätigen in %. Die Werte in der Legende gelten für ' + kName(k) + '.')}`; },
  politik: k => { const l = LA[k.land]; return `${person(k.leaderTitle || 'Verwaltungsspitze', k.leader, normParty(k.leaderParty))}
-  <p class="muted small">Verwaltungsspitze laut Wikipedia-Infobox, Stand Dezember 2026.</p>
+  <p class="muted small">Verwaltungsspitze laut Wikipedia-Infobox, Stand ${ABM}.</p>
   <h3>Bundestagswahl 2025 in ${esc(kName(k))} <small>Wahlbeteiligung ${d1(k.btwTurnout)} %</small></h3>${k.btw ? electionBars(k.btw.map(r => [r[0], r[1], null])) : '<p class="muted">Keine Daten.</p>'}<p class="src">Zweitstimmen, endgültiges Ergebnis; Die Bundeswahlleiterin (Ergebnisse nach Kreisen). Briefwahlstimmen sind dem Kreis zugeordnet.</p>
   <h3>Landesebene: ${esc(l.name)}</h3>${person(l.headTitle, l.head, l.party)}${person('Koalition', l.coalition, '')}
   <p><button class="btn" data-totab="politik" data-land="${l.id}">Landtag und Landtagswahl ansehen →</button></p>`; },
@@ -947,7 +950,7 @@ const KREIS = {
  geografie: k => `${facts([['Fläche', d1(k.area) + ' km²'],['Gemeinden', k.nGem > 1 ? `${i0(k.nGem)}, davon ${i0(k.nStadt)} Städte` : 'kreisfreie Stadt (eine Gemeinde)'],['Regierungsbezirk',k.rb],['Land',LA[k.land].name]])}
   ${GEM[k.id]?.list ? `<h3>Alle ${GEM[k.id].real.length} Gemeinden</h3><p class="muted">Klick auf eine Spalte sortiert, Klick auf eine Zeile öffnet die Gemeinde. Auf der Karte ist ${esc(kName(k))} nach Gemeinden eingefärbt.</p>${table([
    {k:'n',l:'Gemeinde',v:r=>r.n,h:r=>`<b>${esc(r.n)}</b><br><small class="muted">${esc(r.t)}${r.vb ? ' · ' + esc(r.vb) : ''}</small>`,s:1},{k:'pop',l:'Einwohner',v:r=>r.pop,f:i0,n:1},{k:'area',l:'Fläche km²',v:r=>r.area,f:d1,n:1},{k:'dens',l:'Einw./km²',v:r=>r.dens,f:i0,n:1},{k:'avgAge',l:'Ø Alter',v:r=>r.avgAge,f:d1,n:1},{k:'a65',l:'65+ %',v:r=>r.a65,f:d1,n:1}],
-   GEM[k.id].real, id => go(null, null, id), null, 'pop')}<p class="src">Destatis Gemeindeverzeichnis 31.12.2024; Alter: Regionalatlas ${esc(Y2.avgAge)}.</p>` : hasGem(k) && !GEM[k.id]?.fail ? '<p class="muted">Gemeinden werden geladen …</p>' : k.topGem?.length > 1 ? `<h3>Größte Gemeinden</h3><div class="scroll"><table class="mob"><thead><tr><th>Gemeinde</th><th class="n">Einwohner</th><th class="n">Fläche km²</th><th class="n">Einw./km²</th></tr></thead><tbody>${k.topGem.map(g => `<tr><td data-l="Gemeinde"><b>${esc(g[0])}</b></td><td class="n" data-l="Einwohner">${i0(g[1])}</td><td class="n" data-l="Fläche">${d1(g[2])}</td><td class="n" data-l="Einw./km²">${i0(g[1]/g[2])}</td></tr>`).join('')}</tbody></table></div><p class="src">Destatis Gemeindeverzeichnis, 31.12.2024. Die ${k.topGem.length} einwohnerstärksten von ${i0(k.nGem)} Gemeinden.</p>` : ''}
+   GEM[k.id].real, id => go(null, null, id), null, 'pop')}<p class="src">Destatis Gemeindeverzeichnis ${ST}; Alter: Regionalatlas ${esc(Y2.avgAge)}.</p>` : hasGem(k) && !GEM[k.id]?.fail ? '<p class="muted">Gemeinden werden geladen …</p>' : k.topGem?.length > 1 ? `<h3>Größte Gemeinden</h3><div class="scroll"><table class="mob"><thead><tr><th>Gemeinde</th><th class="n">Einwohner</th><th class="n">Fläche km²</th><th class="n">Einw./km²</th></tr></thead><tbody>${k.topGem.map(g => `<tr><td data-l="Gemeinde"><b>${esc(g[0])}</b></td><td class="n" data-l="Einwohner">${i0(g[1])}</td><td class="n" data-l="Fläche">${d1(g[2])}</td><td class="n" data-l="Einw./km²">${i0(g[1]/g[2])}</td></tr>`).join('')}</tbody></table></div><p class="src">Destatis Gemeindeverzeichnis, 31.12.2024. Die ${k.topGem.length} einwohnerstärksten von ${i0(k.nGem)} Gemeinden.</p>` : ''}
   <h3>UNESCO-Welterbe</h3>${k.welterbe?.length ? `<ul>${k.welterbe.map(w => `<li><b>${esc(w[0])}</b> <span class="muted">· seit ${esc(w[1])} · ${esc(w[2])}</span></li>`).join('')}</ul>` : '<p class="muted">Keine Welterbestätte in diesem Kreis.</p>'}
   <p><button class="btn" data-totab="geografie" data-land="${k.land}">Nationalparks, Berge und Feiertage in ${esc(LA[k.land].name)} →</button></p>`,
  vergleich: k => { const l = LA[k.land];
@@ -961,7 +964,7 @@ const GEMEINDE = {
  head: g => { const k = KR[g.kreis]; return `${img(k.coa,'Wappen '+kName(k))}<div><h2>${esc(g.n)}</h2><p>${esc(g.t)}${g.x && g.x !== g.t ? ' (' + esc(g.x) + ')' : ''} · ${esc(kName(k))} · ${esc(LA[k.land].name)}</p></div>`; },
  ueberblick: g => { const k = KR[g.kreis], G = GEM[g.kreis], rank = G.real.slice().sort((a,b) => (b.pop||0)-(a.pop||0)).findIndex(x => x.id === g.id) + 1;
   const q = encodeURIComponent(g.n + ' ' + kName(k));
-  return `<div class="kpis">${kpi('Einwohner', i0(g.pop), '31.12.2024')}${kpi('Fläche', d1(g.area)+' km²')}${kpi('Einwohner je km²', i0(g.dens))}${kpi('Durchschnittsalter', fmtM(MI.avgAge, g.avgAge), Y2.avgAge)}${kpi('Anteil 65+', fmtM(MI.a65, g.a65), Y2.a65)}${kpi('Frauenanteil', fmtM(MI.fem, g.fem), '2024')}</div>
+  return `<div class="kpis">${kpi('Einwohner', i0(g.pop), ST)}${kpi('Fläche', d1(g.area)+' km²')}${kpi('Einwohner je km²', i0(g.dens))}${kpi('Durchschnittsalter', fmtM(MI.avgAge, g.avgAge), Y2.avgAge)}${kpi('Anteil 65+', fmtM(MI.a65, g.a65), Y2.a65)}${kpi('Frauenanteil', fmtM(MI.fem, g.fem), '2024')}</div>
   <p class="small muted" style="margin-top:8px">Das Wappen oben ist das des Kreises. Gemeindewappen sind nicht enthalten (über 10.000 Bilder).</p>
   <h3>Steckbrief</h3>${facts([['Amtlicher Name', g.n + (g.x ? ', ' + g.x : '')],['Art', g.t],['Gemeindeverband', g.vb || 'keiner (verbandsfrei)'],['Kreis', `<a href="#k-${esc(k.id)}">${esc(kName(k))}</a> (${esc(k.typ)})`, true],['Land', LA[k.land].name],['Rang im Kreis', `Nr. ${rank} von ${G.real.length} Gemeinden nach Einwohnern`],['Einwohner', `${i0(g.pop)} (${i0(g.m)} Männer, ${i0(g.f)} Frauen)`],['Postleitzahl', g.plz],['Grad der Verstädterung', g.urb],['Reisegebiet', g.reise],['Lage (Mittelpunkt)', g.lat ? `${g.lat.toLocaleString('de-DE',{maximumFractionDigits:3})}° N, ${g.lon.toLocaleString('de-DE',{maximumFractionDigits:3})}° O` : ''],['Regionalschlüssel', g.id]])}
   <h3>Altersgruppen im Vergleich <small>${Y2.a65}</small></h3>${stackBlock([[g.n, g], [kName(k), k]], ageParts, 'Regionalatlas, Anteile an der Bevölkerung in %. Die Werte in der Legende gelten für ' + g.n + '.')}
