@@ -93,6 +93,8 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 .sw{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .sw i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
 .src{font-size:13px;color:var(--mute);margin:6px 0 0}
+.csvb{display:flex;justify-content:flex-end;margin:4px 0 2px}.csvb button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer}.csvb button:hover,.csvb button:focus-visible{color:var(--ink);border-color:var(--mute)}
+.mapcsv{margin-top:6px}.mapcsv button{font:inherit;font-size:12px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer}.mapcsv button:hover{color:var(--ink)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .ph{display:flex;gap:16px;align-items:center;padding:18px 20px 14px}
 .ph img{height:72px;width:auto;max-width:96px;object-fit:contain}
@@ -221,6 +223,7 @@ footer ul{padding-left:18px;margin:6px 0}
   </div>
   <div class="legend" id="legend"></div>
   <p class="src" id="msrc"></p>
+  <div class="mapcsv"><button type="button" id="mapcsv">Kartendaten als CSV herunterladen</button></div>
   <p class="src kbd">Tastatur: Tab zur Karte, Pfeiltasten wählen, Eingabe öffnet, Esc geht zurück.</p>
   <button class="btn todetail" id="todetail" type="button"></button>
  </section>
@@ -747,6 +750,47 @@ function cmpCard(m, me, peers, peerLabel, ref, refLabel, allLabel) {
 const TABS = () => st.gem ? [['ueberblick','Überblick'],['vergleich','Vergleich']] : [['ueberblick','Überblick'],['bevoelkerung','Bevölkerung'],['wirtschaft','Wirtschaft'],['leben','Leben'],['politik','Politik'],['geschichte','Geschichte'],['geografie', st.kreis && hasGem(KR[st.kreis]) ? 'Gemeinden' : 'Geografie'],['vergleich','Vergleich']];
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.tab = b.dataset.t; panel(); });
 $('#tabs').addEventListener('keydown', e => { if (!['ArrowRight','ArrowLeft'].includes(e.key)) return; const t = TABS(); let i = t.findIndex(x => x[0] === st.tab) + (e.key === 'ArrowRight' ? 1 : -1); i = (i + t.length) % t.length; st.tab = t[i][0]; panel(); $('#tabs [aria-selected=true]')?.focus(); });
+/* ---------- CSV-Export: Semikolon + BOM, damit Excel (deutsch) Umlaute und Spalten richtig liest ---------- */
+const slug = t => String(t).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80) || 'daten';
+const csvCell = v => { const t = v == null ? '' : String(v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g,'""') + '"' : t; };
+const deNum = v => bad(v) ? '' : String(v).replace('.', ',');
+function csvDl(name, rows) {
+ const blob = new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n'], {type:'text/csv;charset=utf-8'});
+ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slug(name) + '.csv';
+ document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const cellTxt = c => c.innerText.replace(/\s+/g,' ').trim();
+const tableRows = t => [...t.rows].map(tr => [...tr.cells].map(cellTxt));
+function tableTitle(t) {
+ let n = t.closest('.scroll') || t;
+ while (n && n.previousElementSibling) { n = n.previousElementSibling; if (n.tagName === 'H3') return n.firstChild?.textContent?.trim() || n.innerText; }
+ return '';
+}
+function addCsvButtons() {
+ $('#pb').querySelectorAll('table:not([data-csv])').forEach(t => {
+  t.dataset.csv = '1'; const host = t.closest('.scroll') || t;
+  if (host.previousElementSibling?.classList.contains('csvb')) return;
+  host.insertAdjacentHTML('beforebegin', `<div class="csvb"><button type="button" data-csv>CSV herunterladen</button></div>`);
+ });
+}
+new MutationObserver(addCsvButtons).observe($('#pb'), {childList:true, subtree:true});
+document.addEventListener('click', e => {
+ const b = e.target.closest('[data-csv]'); if (!b || b.tagName !== 'BUTTON') return;
+ const host = b.parentElement.nextElementSibling; const t = host?.tagName === 'TABLE' ? host : host?.querySelector('table'); if (!t) return;
+ const head = $('#ph h2')?.innerText || 'Deutschland';
+ csvDl(head + ' ' + tableTitle(t), tableRows(t));
+});
+$('#mapcsv').addEventListener('click', () => {
+ const m = MI[st.metric]; const GG = st.kreis && GEM[st.kreis]?.list ? GEM[st.kreis] : null;
+ const kreisMode = st.level === 'kreise' || !!st.land || (st.view === 'cmp' && cmp.some(id => id[0] === 'k'));
+ const val = (o, mm) => mm.cat ? value(o, mm) : deNum(o[mm.id]);
+ const unit = mm => mm.cat ? '' : (mm.unit || '').trim();
+ if (GG) { const gm = m.gem ? m : MI.dens;
+  return csvDl(`${kName(KR[st.kreis])} Gemeinden ${gm.label}`, [['Gemeindeschlüssel','Gemeinde','Typ', gm.label + (unit(gm) ? ' (' + unit(gm) + ')' : '')], ...GG.list.map(g => [g.id, g.n, g.t, val(g, gm)])]); }
+ const set = (kreisMode ? KL.filter(k => !st.land || k.land === st.land) : LL).slice().sort((a, b) => a.id < b.id ? -1 : 1);
+ const rows = set.map(o => kreisMode ? [o.id, kName(o), LA[o.land].name, val(o, m)] : [o.id, o.name, val(o, m)]);
+ csvDl(`${kreisMode ? (st.land ? LA[st.land].name + ' Kreise' : 'Kreise') : 'Länder'} ${m.label}`, [[...(kreisMode ? ['Kreisschlüssel','Kreis','Land'] : ['Landesschlüssel','Land']), m.label + (unit(m) ? ' (' + unit(m) + ')' : '')], ...rows]);
+});
 $('#pb').addEventListener('click', e => {
  const g = e.target.closest('[data-goid]'); if (g) { const id = g.dataset.goid; id.length === 2 ? go(id) : id.length === 8 ? go(null, null, id) : go(null, id); return; }
  const tl = e.target.closest('[data-totab]'); if (tl) { st.tab = tl.dataset.totab; go(tl.dataset.land || st.land); }
