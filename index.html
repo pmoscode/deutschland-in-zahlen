@@ -20,7 +20,7 @@
  --gold:#ffce00;--red:#dd0000;--acc:light-dark(#b3120f,#ff6b5a);
  --kline:light-dark(rgba(20,22,25,.28),rgba(238,240,242,.22));--lline:light-dark(#121417,#eef0f2);
  --cdu:light-dark(#2d2d2d,#c9c9c9);
- --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);
+ --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#6a4ce2,#9887ef);--s5:light-dark(#ee7fac,#e24d8b);
  --grid:light-dark(#eceef0,#262a30)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -63,6 +63,8 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 #gL.inactive path{pointer-events:none;fill:transparent!important}
 #gB path{fill:none;stroke:var(--lline);stroke-width:1.3;pointer-events:none}
 #gH path{fill:none;stroke:var(--gold);stroke-width:3.2;pointer-events:none}
+.map path:focus{outline:none}
+.map path:focus-visible{stroke:var(--gold);stroke-width:3.5}
 #gK path:hover{stroke:var(--ink);stroke-width:2}
 #gG path{stroke:var(--kline);stroke-width:.6;cursor:pointer}
 #gG path:hover{stroke:var(--ink);stroke-width:2}
@@ -198,12 +200,13 @@ footer ul{padding-left:18px;margin:6px 0}
    <select id="metric" aria-label="Kennzahl"></select>
   </div>
   <div class="map" id="map">
-   <svg id="svg" role="img" aria-label="Karte Deutschlands"><g id="gL"></g><g id="gK"></g><g id="gG"></g><g id="gB"></g><g id="gH"></g></svg>
+   <svg id="svg" role="group" aria-label="Karte Deutschlands. Pfeiltasten wählen ein Gebiet, Eingabe öffnet es, Escape geht eine Ebene zurück."><g id="gL"></g><g id="gK"></g><g id="gG"></g><g id="gB"></g><g id="gH"></g></svg>
    <button class="zoomout" id="zo">← Deutschland</button>
    <div class="tip" id="tip"></div>
   </div>
   <div class="legend" id="legend"></div>
   <p class="src" id="msrc"></p>
+  <p class="src kbd">Tastatur: Tab zur Karte, Pfeiltasten wählen, Eingabe öffnet, Esc geht zurück.</p>
   <button class="btn todetail" id="todetail" type="button"></button>
  </section>
  <section class="panel" id="panel" aria-live="polite">
@@ -241,7 +244,10 @@ const NUM = ['area','pop','m','f','dens','capPop','gdp','gdpHab','medAge','unemp
 const kreisByNuts = {}, landByNuts = {};
 for (const k of KL) { kreisByNuts[k.nuts] = k; for (const f of NUM) if (k[f] != null) k[f] = +k[f]; k.fem = k.f / k.pop * 100; }
 for (const l of LL) { landByNuts[l.nuts] = l; for (const f of NUM) if (l[f] != null) l[f] = +l[f]; l.fem = l.f / l.pop * 100; l.kreise = KL.filter(k => k.land === l.id); }
-const kName = k => k.short || k.name;
+const kBase = k => k.short || k.name;
+/* Gleichnamige Kreise (z. B. Stadt und Landkreis München) unterscheiden */
+const DUP = (() => { const c = {}; for (const k of KL) c[kBase(k)] = (c[kBase(k)] || 0) + 1; return c; })();
+const kName = k => DUP[kBase(k)] > 1 ? kBase(k) + (/Stadt/.test(k.typ) ? ' (Stadt)' : ' (Landkreis)') : kBase(k);
 const median = a => { const s = a.filter(v => !bad(v)).sort((x,y)=>x-y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
 
 /* ---------- Parteien ---------- */
@@ -321,8 +327,8 @@ function loadKD(lid) {
  return KD[lid] = KD[lid] || fetch('data/kd/' + lid + '.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { for (const [kid, x] of Object.entries(d)) Object.assign(KR[kid], x, {_d:true}); for (const k of LA[lid].kreise) k._d = true; });
 }
 const gemById = id => GEM[String(id).slice(0,5)]?.byId?.[id];
-gK.innerHTML = KF.map(f => `<path d="${f.d}" data-k="${esc(f.k?.id)}"/>`).join('');
-gL.innerHTML = LF.map(f => `<path d="${f.d}" data-l="${esc(f.land?.id)}"/>`).join('');
+gK.innerHTML = KF.map(f => `<path d="${f.d}" data-k="${esc(f.k?.id)}" role="button" aria-label="${esc(f.k ? kName(f.k) : '')}"/>`).join('');
+gL.innerHTML = LF.map(f => `<path d="${f.d}" data-l="${esc(f.land?.id)}" role="button" aria-label="${esc(f.land?.name)}"/>`).join('');
 $('#gB').innerHTML = LF.map(f => `<path d="${f.d}"/>`).join('');
 const kPath = {}, lPath = {};
 gK.querySelectorAll('path').forEach(p => kPath[p.dataset.k] = p);
@@ -373,7 +379,7 @@ function paint() {
  let legM = m, srcTxt = 'Quelle: ' + m.src + (kreisMode ? ' · Farbskala über alle 400 Kreise' : ' · Farbskala über die 16 Länder') + (m.div ? ' · Blau = Rückgang, Rot = Zuwachs' : '');
  const GG = st.kreis && GEM[st.kreis]?.list ? GEM[st.kreis] : null;
  if (gG.dataset.k !== (GG ? st.kreis : '')) {
-  gG.innerHTML = GG ? GG.feats.map(f => `<path d="${f.d}" data-g="${f.id}" class="${GG.byId[f.id].t === FREE ? 'free' : ''}"/>`).join('') : '';
+  gG.innerHTML = GG ? GG.feats.map(f => `<path d="${f.d}" data-g="${f.id}" class="${GG.byId[f.id].t === FREE ? 'free' : ''}" role="button" aria-label="${esc(GG.byId[f.id].n)}"/>`).join('') : '';
   gG.dataset.k = GG ? st.kreis : ''; gPath = {}; gG.querySelectorAll('path').forEach(p => gPath[p.dataset.g] = p);
  }
  if (GG) {
@@ -390,6 +396,27 @@ function paint() {
  gL.classList.toggle('inactive', kreisMode);
  gK.style.pointerEvents = kreisMode ? 'auto' : 'none';
  gH.innerHTML = st.gem && gPath[st.gem] ? `<path d="${kPath[st.kreis].getAttribute('d')}" style="stroke-width:2;stroke:var(--lline)"/><path d="${gPath[st.gem].getAttribute('d')}"/>` : st.kreis && kPath[st.kreis] ? `<path d="${kPath[st.kreis].getAttribute('d')}"/>` : (st.land ? `<path d="${lPath[st.land].getAttribute('d')}" style="stroke-width:2.4"/>` : '');
+ updRov();
+}
+/* ---------- Tastatur: ein Tab-Stopp auf der Karte, Pfeiltasten wandern (roving tabindex) ---------- */
+let rov = null;
+function navItems() {
+ let els;
+ if (st.kreis && GEM[st.kreis]?.list) els = [...gG.querySelectorAll('path')].filter(p => !p.classList.contains('free'));
+ else if (st.level === 'kreise' || st.land) els = [...gK.querySelectorAll('path')].filter(p => !st.land || KR[p.dataset.k]?.land === st.land);
+ else els = [...gL.querySelectorAll('path')];
+ return els.sort((a,b) => (a.getAttribute('aria-label')||'').localeCompare(b.getAttribute('aria-label')||'', 'de'));
+}
+function setRov(el, focus) {
+ if (rov && rov !== el) rov.removeAttribute('tabindex');
+ rov = el; if (!el) return;
+ el.setAttribute('tabindex', '0');
+ if (focus) { el.focus({preventScroll:true}); const b = el.getBoundingClientRect(); showTip(el, b.x + b.width/2, b.y + b.height/2); }
+}
+function updRov() {
+ const items = navItems(), had = svg.contains(document.activeElement);
+ const sel = items.find(p => st.gem ? p.dataset.g === st.gem : st.kreis && p.dataset.k === st.kreis) || (items.includes(rov) ? rov : items[0]);
+ setRov(sel, had);
 }
 
 /* ---------- Navigation ---------- */
@@ -469,11 +496,25 @@ svg.addEventListener('click', e => {
  const t = e.target.closest('path[data-k],path[data-l],path[data-g]'); if (!t) { hideTip(); return; }
  /* Touch: erstes Antippen zeigt den Tooltip, zweites öffnet das Gebiet */
  if (lastPT !== 'mouse' && t !== touchSel && !(t.dataset.g && gemById(t.dataset.g)?.t === FREE)) { showTip(t, e.clientX, e.clientY, '<p class="tiphint">Nochmals tippen zum Öffnen</p>'); touchSel = t; return; }
- hideTip();
+ hideTip(); openPath(t);
+});
+svg.addEventListener('keydown', e => {
+ const t = e.target.closest('path[data-k],path[data-l],path[data-g]'); if (!t) return;
+ const items = navItems(); let i = items.indexOf(t);
+ if (e.key === 'ArrowRight' || e.key === 'ArrowDown') i = (i + 1) % items.length;
+ else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') i = (i - 1 + items.length) % items.length;
+ else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = items.length - 1;
+ else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hideTip(); openPath(t); return; }
+ else if (e.key === 'Escape') { e.preventDefault(); hideTip(); if (st.gem) go(null, st.kreis); else if (st.kreis) go(st.land); else if (st.land) go(); return; }
+ else return;
+ e.preventDefault(); setRov(items[i], true);
+});
+svg.addEventListener('focusout', e => { if (!svg.contains(e.relatedTarget)) hideTip(); });
+function openPath(t) {
  if (t.dataset.g) { if (gemById(t.dataset.g)?.t !== FREE) go(null, null, t.dataset.g); }
  else if (t.dataset.l) go(t.dataset.l);
  else { const k = KR[t.dataset.k]; if (st.land === k.land || st.level === 'kreise') go(null, k.id); else go(k.land); }
-});
+}
 
 /* ---------- Suche ---------- */
 const IDX = [...LL.map(l => ({t:'l', id:l.id, n:l.name, s:'Land'})), ...KL.filter(k => !['11000','02000'].includes(k.id)).map(k => ({t:'k', id:k.id, n:kName(k), s:k.typ + ' · ' + LA[k.land].abbr, x:(k.kfz||'') + ' ' + (k.seat||'') + ' ' + k.name}))];
@@ -601,8 +642,9 @@ function pyramid(p, title) {
  const rows = p.map((r,i) => [AG[i], (r[0]||0)/tot*100, (r[1]||0)/tot*100]).reverse();
  return `<div class="pyr" role="img" aria-label="${esc(title)}"><div class="m hd">Männer</div><div></div><div class="f hd">Frauen</div>${rows.map(([a,m,w]) => `<div class="m" title="Männer ${a}: ${d1(m)} %"><i style="width:${(m/mx*100).toFixed(1)}%"></i></div><div class="a">${a}</div><div class="f" title="Frauen ${a}: ${d1(w)} %"><i style="width:${(w/mx*100).toFixed(1)}%"></i></div>`).join('')}</div><p class="src">Anteil an der Gesamtbevölkerung je Altersgruppe in % · Eurostat, 1.1.${esc(D.stand.years2.pyr)}</p>`;
 }
-const ageParts = o => [{l:'unter 18', v:o.a0_17, c:'var(--s1)'},{l:'18–24', v:o.a18_24, c:'var(--s3)'},{l:'25–44', v:o.a25_44, c:'var(--s4)'},{l:'45–64', v:o.a45_64, c:'var(--s2)'},{l:'65+', v:o.a65, c:'var(--s5)'}];
-const secParts = o => [{l:'Land-/Forstwirtschaft', v:o.sAgr, c:'var(--s3)'},{l:'Produzierendes Gewerbe', v:o.sProd, c:'var(--s1)'},{l:'Handel, Verkehr, Gastgewerbe, IT', v:o.sTrade, c:'var(--s4)'},{l:'Finanzen, Unternehmensdienste', v:o.sFin, c:'var(--s2)'},{l:'Öffentliche und sonstige Dienste', v:o.sPub, c:'var(--s5)'}];
+/* Farbfolge mit dem dataviz-Validator geprüft (hell und dunkel, Nachbarpaare inkl. Farbenblindheit) */
+const ageParts = o => [{l:'unter 18', v:o.a0_17, c:'var(--s1)'},{l:'18–24', v:o.a18_24, c:'var(--s2)'},{l:'25–44', v:o.a25_44, c:'var(--s3)'},{l:'45–64', v:o.a45_64, c:'var(--s4)'},{l:'65+', v:o.a65, c:'var(--s5)'}];
+const secParts = o => [{l:'Land-/Forstwirtschaft', v:o.sAgr, c:'var(--s1)'},{l:'Produzierendes Gewerbe', v:o.sProd, c:'var(--s2)'},{l:'Handel, Verkehr, Gastgewerbe, IT', v:o.sTrade, c:'var(--s3)'},{l:'Finanzen, Unternehmensdienste', v:o.sFin, c:'var(--s4)'},{l:'Öffentliche und sonstige Dienste', v:o.sPub, c:'var(--s5)'}];
 function stackBlock(rowsDef, partsFn, unitNote) {
  const first = partsFn(rowsDef[0][1]);
  if (first.every(p => bad(p.v))) return '<p class="muted">Keine Daten.</p>';
