@@ -74,6 +74,15 @@ await page.waitForFunction(() => location.hash === '#k-09162' && /München/.test
 if (!/München/.test(await page.title())) problems.push('Seitentitel folgt dem Gebiet nicht: ' + await page.title());
 await page.click('[data-share]').catch(e => problems.push('Teilen-Knopf: ' + e.message.split('\n')[0]));
 
+// Druckansicht (Dialog abgeschaltet): alle Reiter untereinander, ohne undefined/NaN
+await open('k-09162');
+await page.evaluate(() => { window.print = () => {}; });
+await page.click('[data-print]');
+const nTabs = await page.locator('.ptab').count();
+if (nTabs < 6) problems.push('Druckansicht zeigt nur ' + nTabs + ' Reiter');
+await checkPanel('Druckansicht k-09162');
+await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+
 // Tooltip und CSV-Export
 await open('');
 await page.hover('#gL path[data-l="09"]', { timeout: 5000 }).catch(e => problems.push('Hover: ' + e.message.split('\n')[0]));

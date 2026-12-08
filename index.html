@@ -202,7 +202,8 @@ tr.hl{background:light-dark(#fff6cc,#3a3210)}
 .tray .btn[disabled]{opacity:.6;cursor:default}
 .sharebox{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:min(320px,70vw)}
 .phact{margin-left:auto;flex:none;align-self:flex-start;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:700px){.ph{flex-wrap:wrap;gap:10px 14px}.ph img{height:56px}.ph>div:not(.phact){flex:1 1 0;min-width:0}.phact{flex-basis:100%;order:3;justify-content:flex-start;margin-left:0}}
+#panel{container-type:inline-size}
+@container (max-width:640px){.ph{flex-wrap:wrap;gap:10px 14px}.ph img{height:56px}.ph>div:not(.phact){flex:1 1 0;min-width:0}.phact{flex-basis:100%;order:3;justify-content:flex-start;margin-left:0}}
 .addcmp[aria-pressed=true]{background:var(--soft)}
 .cmpt{table-layout:fixed}
 .cmpt th:first-child{width:30%}
@@ -210,6 +211,20 @@ tr.hl{background:light-dark(#fff6cc,#3a3210)}
 .cmpt td .mini{height:6px;background:var(--soft);border-radius:3px;margin-top:4px}
 .cmpt td .mini i{display:block;height:100%;border-radius:3px}
 .cmph{display:inline-flex;align-items:center;gap:6px;white-space:normal;color:var(--ink)}
+@media print{
+ :root{color-scheme:light}
+ body{background:#fff}
+ header .search,header input,.mapcol,#tabs,.phact,.tray,.csvb,.mapcsv,.kbd,#todetail{display:none!important}
+ header{background:#fff;color:#000}
+ main{display:block!important;padding:0!important}
+ .panel,.pane{box-shadow:none!important;border:none!important;max-height:none!important;overflow:visible!important}
+ .ptitle{font-size:24px;margin:18px 0 6px;padding-top:8px;border-top:2px solid #000;break-after:avoid}
+ h3{break-after:avoid}
+ .fig,.kpis,.stackrow,table,.cmp{break-inside:avoid}
+ a{color:inherit;text-decoration:none}
+ footer{padding-bottom:0;break-before:page}
+}
+.ptitle{display:none}.printing .ptitle{display:block}
 footer{max-width:1480px;margin:0 auto;padding:8px max(3vw,16px) 96px;color:var(--mute);font-size:14px}
 footer h2{font-size:22px;color:var(--ink);margin:0 0 6px}
 footer ul{padding-left:18px;margin:6px 0}
@@ -850,12 +865,28 @@ function panel() {
  $('#ph').innerHTML = V.head(o);
  const cid = curId();
  const on = cid && cmp.includes(cid);
- $('#ph').insertAdjacentHTML('beforeend', `<div class="phact">${cid ? `<button class="btn addcmp" data-cmp="${cid}" aria-pressed="${on}" ${!on && cmp.length >= CMPMAX ? 'disabled title="Höchstens drei Gebiete"' : ''}>${on ? '✓ Im Vergleich' : '＋ Vergleichen'}</button>` : ''}<button class="btn" type="button" data-share>Link teilen</button></div>`);
+ $('#ph').insertAdjacentHTML('beforeend', `<div class="phact">${cid ? `<button class="btn addcmp" data-cmp="${cid}" aria-pressed="${on}" ${!on && cmp.length >= CMPMAX ? 'disabled title="Höchstens drei Gebiete"' : ''}>${on ? '✓ Im Vergleich' : '＋ Vergleichen'}</button>` : ''}<button class="btn" type="button" data-share>Link teilen</button><button class="btn" type="button" data-print>Drucken</button></div>`);
  document.title = ($('#ph h2')?.textContent && (st.land || st.kreis || st.gem) ? $('#ph h2').textContent + ' – ' : '') + 'Deutschland in Zahlen';
  $('#pb').innerHTML = V[st.tab](o);
  for (const c of charts) { const el = document.getElementById(c.id); if (!el) continue; const ro = new ResizeObserver(() => c.draw(el)); ro.observe(el); ros.push(ro); }
  after.forEach(f => f());
 }
+/* Druckansicht: alle Reiter untereinander, danach normale Ansicht wiederherstellen */
+function preparePrint() {
+ const o = st.gem ? gemById(st.gem) : st.kreis ? KR[st.kreis] : st.land ? LA[st.land] : null;
+ const V = st.gem ? GEMEINDE : st.kreis ? KREIS : st.land ? LAND : DE;
+ after = []; charts = []; ros.splice(0).forEach(r => r.disconnect());
+ $('#pb').innerHTML = TABS().map(([id, l]) => `<section class="ptab"><h2 class="ptitle">${esc(l)}</h2>${V[id](o)}</section>`).join('')
+  + `<p class="src">Ausdruck vom ${new Date().toLocaleDateString('de-DE')} · ${esc(location.href.split('#')[0])}${curId() ? 'r/' + curId() + '.html' : ''}</p>`;
+ document.body.classList.add('printing');
+ for (const c of charts) { const el = document.getElementById(c.id); if (el) c.draw(el); }
+ after.forEach(f => f());
+}
+function endPrint() { document.body.classList.remove('printing'); panel(); }
+document.addEventListener('click', e => {
+ if (!e.target.closest('[data-print]')) return;
+ preparePrint(); addEventListener('afterprint', endPrint, {once: true}); window.print();
+});
 /* Zeitreihen aus dem Regionalatlas: Hauptgebiet kräftig, Vergleichsgebiet dünn */
 function tsBlock(title, key, fmt, main, ref, note, brk) {
  const a = main[1][key + 'TS'] || [];
@@ -866,7 +897,7 @@ function tsBlock(title, key, fmt, main, ref, note, brk) {
 }
 const TSA = (main, ref) => tsBlock('Durchschnittsalter', 'avgAge', v => d1(v) + ' J.', main, ref) + tsBlock('Anteil 65 Jahre und älter', 'a65', v => d1(v) + ' %', main, ref);
 const TSW = (main, ref) => tsBlock('Arbeitslosenquote', 'alq', v => d1(v) + ' %', main, ref, 'Bezogen auf alle zivilen Erwerbspersonen') + tsBlock('Verfügbares Einkommen je Einwohner', 'income', v => i0(v) + ' €', main, ref, 'Nominal') + tsBlock('Pkw je 1.000 Einwohner', 'pkw', i0, main, ref, 'Seit 2008 zählt das Kraftfahrt-Bundesamt vorübergehend stillgelegte Fahrzeuge nicht mehr mit; der Sprung an der gestrichelten Linie ist ein Methodenwechsel', [2008, 'Methodenwechsel']);
-const popSeries = (list) => lineChart(list.map(([name, o, color]) => ({name, pts: o.popTS, color})), {fmt: i0, brk: 2023, label: 'Einwohnerentwicklung', tick: v => v >= 1e6 ? d1(v/1e6) + ' Mio.' : v >= 1e4 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1}) + ' Tsd.' : i0(v)});
+const popSeries = (list) => lineChart(list.map(([name, o, color]) => ({name, pts: o.popTS, color})), {fmt: i0, brk: 2023, label: 'Einwohnerentwicklung', tick: v => v >= 1e6 ? (v/1e6).toLocaleString('de-DE', {maximumFractionDigits: 2}) + ' Mio.' : v >= 1e4 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1}) + ' Tsd.' : i0(v)});
 const popNote = '<p class="src">Eurostat, Stand jeweils 1. Januar. Bis 2022 Fortschreibung auf Basis Zensus 2011, ab 2023 auf Basis Zensus 2022 – der Sprung an der gestrichelten Linie ist ein Methodenwechsel, keine echte Veränderung.</p>';
 
 /* ===== Deutschland ===== */
